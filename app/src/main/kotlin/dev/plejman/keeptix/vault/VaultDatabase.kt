@@ -30,6 +30,7 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "reservation")
@@ -99,6 +100,38 @@ internal interface ReservationDao {
 
     @Query("DELETE FROM reservation WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /** `IS` so a null format (original-only code) matches null. */
+    @Query("SELECT reservationId FROM code WHERE payload = :payload AND format IS :format ORDER BY reservationId LIMIT 1")
+    suspend fun reservationWithCode(payload: String, format: String?): Long?
+
+    @Query("SELECT id FROM reservation WHERE bookingNumber <> '' AND UPPER(TRIM(bookingNumber)) = UPPER(:bookingNumber) ORDER BY id LIMIT 1")
+    suspend fun reservationWithBooking(bookingNumber: String): Long?
+
+    @Query("SELECT * FROM code WHERE reservationId = :id")
+    suspend fun codesOf(id: Long): List<CodeEntity>
+
+    @Query("DELETE FROM code WHERE reservationId = :id")
+    suspend fun deleteCodes(id: Long)
+
+    @Update suspend fun update(reservation: ReservationEntity)
+
+    /** Adds [codes] not already held (same payload and format) after the existing ones. */
+    @Transaction
+    suspend fun append(id: Long, codes: List<CodeEntity>) {
+        val held = codesOf(id)
+        var next = (held.maxOfOrNull { it.position } ?: -1) + 1
+        codes.filter { c -> held.none { it.payload == c.payload && it.format == c.format } }
+            .distinctBy { it.payload to it.format }
+            .forEach { insert(it.copy(reservationId = id, position = next++)) }
+    }
+
+    @Transaction
+    suspend fun replace(reservation: ReservationEntity, codes: List<CodeEntity>) {
+        update(reservation)
+        deleteCodes(reservation.id)
+        codes.forEach { insert(it.copy(reservationId = reservation.id)) }
+    }
 }
 
 @Database(

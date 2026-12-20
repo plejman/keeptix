@@ -19,9 +19,6 @@ package dev.plejman.keeptix.ui
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -41,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +49,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,6 +79,8 @@ fun EntryScreen(
     notice: String? = null,
     prefill: ExtractedFields? = null,
     source: Source = Source.MANUAL,
+    /** Save over this reservation instead of adding a new one (story 9). */
+    updateId: Long? = null,
     onSaved: () -> Unit = {},
 ) {
     val zone = ZoneId.systemDefault()
@@ -94,9 +93,12 @@ fun EntryScreen(
     val start = startMillis?.let(Instant::ofEpochMilli)
     val end = endMillis?.let(Instant::ofEpochMilli)
     var payload by rememberSaveable { mutableStateOf("") }
-    var label by rememberSaveable { mutableStateOf(prefill?.seats?.value.orEmpty()) }
+    val seats = prefill?.seats?.value.orEmpty()
+    var label by rememberSaveable { mutableStateOf(seats) }
     var format by rememberSaveable { mutableStateOf(CodeFormat.QR) }
-    var picked by rememberSaveable { mutableIntStateOf(0) }
+    // One label and one keep/skip switch per found code; ArrayList so the state survives rotation.
+    var labels by rememberSaveable { mutableStateOf(ArrayList(found.indices.map { i -> defaultLabel(seats, i, found.size) })) }
+    var kept by rememberSaveable { mutableStateOf(ArrayList(found.map { true })) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -138,22 +140,31 @@ fun EntryScreen(
                         FilterChip(selected = f == format, onClick = { format = f }, label = { Text(f.name) })
                     }
                 }
+                Field("Code label (seat, passenger…)", label, check = needsCheck(prefill?.seats, label)) { label = it }
             } else {
-                FoundCodes(found, picked) { picked = it }
+                FoundCodes(
+                    found, labels, kept,
+                    checkFirst = found.size == 1 && needsCheck(prefill?.seats, labels[0]),
+                    onLabel = { i, v -> labels = ArrayList(labels).also { it[i] = v } },
+                    onKeep = { i, v -> kept = ArrayList(kept).also { it[i] = v } },
+                )
             }
-            Field("Code label (seat, passenger…)", label, check = needsCheck(prefill?.seats, label)) { label = it }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val draft = runCatching {
-                        val code = found.getOrNull(picked)?.let {
-                            Code(it.payload.orEmpty(), it.format, label.trim(), it.originalPng, it.preferOriginal)
-                        } ?: payload.trim().takeIf { it.isNotEmpty() }?.let { Code(it, format, label.trim()) }
-                        buildDraft(title, start, end, venue, booking, code, source, validatePayload = found.isEmpty())
+                        val codes = if (found.isEmpty()) {
+                            listOfNotNull(payload.trim().takeIf { it.isNotEmpty() }?.let { Code(it, format, label.trim()) })
+                        } else {
+                            found.indices.filter { kept[it] }.map { i ->
+                                found[i].let { Code(it.payload.orEmpty(), it.format, labels[i].trim(), it.originalPng, it.preferOriginal) }
+                            }
+                        }
+                        buildDraft(title, start, end, venue, booking, codes, source, validatePayload = found.isEmpty())
                     }
                     draft.fold(
-                        onSuccess = { scope.launch { vault.save(it); onSaved(); onDone() } },
+                        onSuccess = { scope.launch { if (updateId != null) vault.update(updateId, it) else vault.save(it); onSaved(); onDone() } },
                         onFailure = { error = it.message },
                     )
                 },
@@ -162,31 +173,43 @@ fun EntryScreen(
     }
 }
 
-/** Thumbnails of the codes found in the shared item; the selected one is saved. */
+/** Every code found in the shared item, each with its own label; all kept unless switched off (stories 10, 11). */
 @Composable
-private fun FoundCodes(found: List<DraftCode>, picked: Int, onPick: (Int) -> Unit) {
-    Text(if (found.size == 1) "Code found" else "${found.size} codes found: pick one to save")
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        found.forEachIndexed { i, code ->
-            val thumb = remember(code) {
-                val png = code.originalPng
-                if (png != null) {
-                    BitmapFactory.decodeByteArray(png, 0, png.size).asImageBitmap()
-                } else {
-                    // A .pkpass carries the payload, not a picture: show the regenerated code.
-                    CodeRenderer().render(code.payload.orEmpty(), checkNotNull(code.format), 0, 0).toBitmap().asImageBitmap()
-                }
-            }
-            val border = if (i == picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-            Column(
-                Modifier.border(3.dp, border).clickable { onPick(i) }.padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Image(thumb, contentDescription = "Code ${i + 1}", modifier = Modifier.size(120.dp).background(Color.White))
-                Text(code.format?.name ?: "Original only", style = MaterialTheme.typography.labelMedium)
+private fun FoundCodes(
+    found: List<DraftCode>,
+    labels: List<String>,
+    kept: List<Boolean>,
+    checkFirst: Boolean,
+    onLabel: (Int, String) -> Unit,
+    onKeep: (Int, Boolean) -> Unit,
+) {
+    Text(if (found.size == 1) "Code found" else "${found.size} codes found: all are saved to this reservation")
+    found.forEachIndexed { i, code ->
+        val thumb = remember(code) {
+            val png = code.originalPng
+            if (png != null) {
+                BitmapFactory.decodeByteArray(png, 0, png.size).asImageBitmap()
+            } else {
+                // A .pkpass carries the payload, not a picture: show the regenerated code.
+                CodeRenderer().render(code.payload.orEmpty(), checkNotNull(code.format), 0, 0).toBitmap().asImageBitmap()
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(thumb, contentDescription = "Code ${i + 1}", modifier = Modifier.size(88.dp).background(Color.White))
+            Column(Modifier.weight(1f)) {
+                Field("Label (seat, passenger…)", labels[i], check = i == 0 && checkFirst) { onLabel(i, it) }
+                Text(code.format?.name ?: "Original only", style = MaterialTheme.typography.labelMedium)
+            }
+            if (found.size > 1) Checkbox(checked = kept[i], onCheckedChange = { onKeep(i, it) })
+        }
     }
+}
+
+/** One code takes the ticket's seat text; several are numbered so each can be told apart. */
+internal fun defaultLabel(seats: String, index: Int, count: Int) = when {
+    count == 1 -> seats
+    seats.isEmpty() -> "Ticket ${index + 1}"
+    else -> "$seats · ${index + 1}/$count"
 }
 
 /** A guessed value the user has not touched yet is highlighted (story 6). */
@@ -213,12 +236,12 @@ private fun buildDraft(
     endAt: Instant?,
     venue: String,
     booking: String,
-    code: Code?,
+    codes: List<Code>,
     source: Source,
     validatePayload: Boolean,
 ): NewReservation {
     require(title.isNotBlank()) { "Title is required" }
-    if (validatePayload && code != null) {
+    if (validatePayload) codes.forEach { code ->
         // Typed by hand: it must be a valid payload for the chosen format. Scanned codes
         // are kept as found; the code screen decides whether to regenerate them.
         val format = checkNotNull(code.format) { "Manual entry always picks a format" }
@@ -230,5 +253,5 @@ private fun buildDraft(
     }
     require(endAt == null || startAt != null) { "End needs a start" }
     require(endAt == null || !endAt.isBefore(startAt)) { "End is before start" }
-    return NewReservation(title.trim(), startAt, endAt, venue.trim(), booking.trim(), code, source)
+    return NewReservation(title.trim(), startAt, endAt, venue.trim(), booking.trim(), codes, source)
 }

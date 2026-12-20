@@ -34,7 +34,22 @@ class Vault private constructor(private val db: VaultDatabase) : Closeable {
     private val dao = db.reservations()
 
     suspend fun save(reservation: NewReservation): Long =
-        dao.insert(reservation.toEntity(), listOfNotNull(reservation.code?.toEntity(position = 0)))
+        dao.insert(reservation.toEntity(), reservation.codes.mapIndexed { i, c -> c.toEntity(position = i) })
+
+    /** The stored reservation that already holds one of [codes] (same payload and format), story 8. */
+    suspend fun findDuplicate(codes: List<Code>): Reservation? =
+        codes.firstNotNullOfOrNull { dao.reservationWithCode(it.payload, it.format?.name) }?.let { get(it) }
+
+    /** The stored reservation with this booking number, case and spaces ignored, story 9. */
+    suspend fun findByBooking(bookingNumber: String): Reservation? =
+        bookingNumber.trim().takeIf { it.isNotEmpty() }?.let { dao.reservationWithBooking(it) }?.let { get(it) }
+
+    /** Appends the [codes] the reservation does not hold yet, keeping its details (story 8). */
+    suspend fun merge(id: Long, codes: List<Code>) = dao.append(id, codes.map { it.toEntity(position = 0) })
+
+    /** Replaces details and codes of reservation [id], e.g. a rebooked flight (story 9). */
+    suspend fun update(id: Long, reservation: NewReservation) =
+        dao.replace(reservation.toEntity().copy(id = id), reservation.codes.mapIndexed { i, c -> c.toEntity(position = i) })
 
     suspend fun get(id: Long): Reservation? = dao.get(id)?.toModel()
 
@@ -85,7 +100,6 @@ private fun Code.toEntity(position: Int) =
     )
 
 private fun ReservationWithCodes.toModel(): Reservation {
-    val code = codes.minByOrNull { it.position }
     return Reservation(
         id = reservation.id,
         title = reservation.title,
@@ -94,7 +108,7 @@ private fun ReservationWithCodes.toModel(): Reservation {
         venue = reservation.venue,
         bookingNumber = reservation.bookingNumber,
         source = Source.entries.firstOrNull { it.name == reservation.source } ?: Source.UNKNOWN,
-        code = code?.let {
+        codes = codes.sortedWith(compareBy({ it.position }, { it.id })).map {
             Code(
                 payload = it.payload,
                 format = it.format?.let(CodeFormat::valueOf),

@@ -84,6 +84,6 @@ private fun ReservationRow(reservation: Reservation, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         supportingContent = { Text(listOf(reservation.start?.display() ?: "Undated", reservation.venue).filter { it.isNotBlank() }.joinToString(" · ")) },
-        trailingContent = { Text(reservation.code?.label.orEmpty()) },
+        trailingContent = { Text(if (reservation.codes.size > 1) "${reservation.codes.size} codes" else reservation.codes.firstOrNull()?.label.orEmpty()) },
     ) { Text(reservation.title) }
 }

@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -49,10 +51,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.plejman.keeptix.code.CodeFormat
 import dev.plejman.keeptix.code.CodeRenderer
 import dev.plejman.keeptix.code.toBitmap
+import dev.plejman.keeptix.vault.Code
 import dev.plejman.keeptix.vault.Reservation
 import dev.plejman.keeptix.vault.Vault
 import kotlinx.coroutines.launch
@@ -81,20 +85,7 @@ fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val code = r.code
-            val views = code?.let(::codeViews).orEmpty()
-            var shown by remember(r.id) { mutableStateOf(views.firstOrNull()) }
-            when (shown) {
-                CodeView.REGENERATED -> CodeImage(code!!.payload, checkNotNull(code.format))
-                CodeView.ORIGINAL -> OriginalImage(checkNotNull(code!!.originalPng))
-                null -> Text("No code: show your booking details")
-            }
-            if (views.size > 1) {
-                TextButton(onClick = { shown = views[(views.indexOf(shown) + 1) % views.size] }) {
-                    Text(if (shown == CodeView.ORIGINAL) "Show regenerated code" else "Show original")
-                }
-            }
-            code?.label?.takeIf { it.isNotBlank() }?.let { Text(it) }
+            if (r.codes.isEmpty()) Text("No code: show your booking details") else CodePager(r.codes)
             listOfNotNull(r.start?.display(), r.venue, r.bookingNumber.takeIf { it.isNotBlank() }?.let { "Booking $it" })
                 .filter { it.isNotBlank() }
                 .forEach { Text(it) }
@@ -102,6 +93,39 @@ fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
                 Text("Source: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+const val CODE_PAGER_TAG = "codePager"
+
+/** One page per code, swiped left/right, "2/4" above (stories 11, 12); the original is one tap away (14). */
+@Composable
+fun CodePager(codes: List<Code>) {
+    val pager = rememberPagerState { codes.size }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (codes.size > 1) Text("${pager.currentPage + 1}/${codes.size}", style = MaterialTheme.typography.titleMedium)
+        HorizontalPager(pager, Modifier.testTag(CODE_PAGER_TAG), pageSpacing = 16.dp) { page ->
+            CodePage(codes[page])
+        }
+    }
+}
+
+@Composable
+private fun CodePage(code: Code) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val views = codeViews(code)
+        var shown by remember(code) { mutableStateOf(views.firstOrNull()) }
+        when (shown) {
+            CodeView.REGENERATED -> CodeImage(code.payload, checkNotNull(code.format))
+            CodeView.ORIGINAL -> OriginalImage(checkNotNull(code.originalPng))
+            null -> Text("This code cannot be shown")
+        }
+        if (views.size > 1) {
+            TextButton(onClick = { shown = views[(views.indexOf(shown) + 1) % views.size] }) {
+                Text(if (shown == CodeView.ORIGINAL) "Show regenerated code" else "Show original")
+            }
+        }
+        code.label.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
     }
 }
 
