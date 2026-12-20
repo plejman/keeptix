@@ -40,11 +40,18 @@ class EntryPointLockTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    // Added only to debug builds by ui-tooling and ui-test-manifest; absent from the
+    // release manifest, where MainActivity is the sole exported activity.
+    private val debugOnlyTooling = setOf(
+        "androidx.compose.ui.tooling.PreviewActivity",
+        "androidx.activity.ComponentActivity",
+    )
+
     @Test fun everyExportedActivityShowsTheLockAndNoContent() {
         val exported = context.packageManager
             .getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong()))
             .activities.orEmpty()
-            .filter { it.exported }
+            .filter { it.exported && it.name !in debugOnlyTooling }
         assertTrue("expected at least one exported activity", exported.isNotEmpty())
 
         for (activity in exported) {
