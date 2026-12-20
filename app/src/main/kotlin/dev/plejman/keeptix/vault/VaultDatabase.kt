@@ -93,10 +93,10 @@ internal interface ReservationDao {
     @Transaction
     @Query(
         """SELECT * FROM reservation
-           WHERE startMillis IS NULL OR COALESCE(endMillis, startMillis) >= :nowMillis
+           WHERE startMillis IS NULL OR COALESCE(endMillis, startMillis + :noEndGraceMillis) >= :nowMillis
            ORDER BY startMillis IS NULL, startMillis, id""",
     )
-    fun upcoming(nowMillis: Long): Flow<List<ReservationWithCodes>>
+    fun upcoming(nowMillis: Long, noEndGraceMillis: Long): Flow<List<ReservationWithCodes>>
 
     @Query("DELETE FROM reservation WHERE id = :id")
     suspend fun delete(id: Long)

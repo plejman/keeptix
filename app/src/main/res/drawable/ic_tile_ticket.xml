@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generic ticket outline for the Quick Settings tile: no personal data (PRD story 22). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4,5h16a1,1 0,0 1,1 1v3.5a2.5,2.5 0,0 0,0 5V18a1,1 0,0 1,-1 1H4a1,1 0,0 1,-1 -1v-3.5a2.5,2.5 0,0 0,0 -5V6a1,1 0,0 1,1 -1zM5,7v1.1a4.5,4.5 0,0 1,0 7.8V17h14v-1.1a4.5,4.5 0,0 1,0 -7.8V7H5zM9,9h6v2H9zM9,13h6v2H9z" />
+</vector>

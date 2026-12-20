@@ -165,7 +165,7 @@ private fun OriginalImage(png: ByteArray) {
 }
 
 @Composable
-private fun MaxBrightnessAndScreenOn() {
+internal fun MaxBrightnessAndScreenOn() {
     val window = (LocalContext.current as Activity).window
     val view = LocalView.current
     DisposableEffect(window) {

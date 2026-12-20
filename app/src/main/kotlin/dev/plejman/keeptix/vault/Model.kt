@@ -17,6 +17,7 @@
 package dev.plejman.keeptix.vault
 
 import dev.plejman.keeptix.code.CodeFormat
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -72,3 +73,9 @@ data class Reservation(
     val codes: List<Code>,
     val source: Source,
 )
+
+/** A ticket rarely states when it ends: without an end, an event counts as running this long after it starts. */
+val NO_END_GRACE: Duration = Duration.ofHours(3)
+
+/** When the reservation stops being upcoming; null for undated ones, which never end on their own. */
+fun Reservation.effectiveEnd(): Instant? = end ?: start?.plus(NO_END_GRACE)
