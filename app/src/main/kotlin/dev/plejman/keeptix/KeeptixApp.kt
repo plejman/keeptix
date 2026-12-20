@@ -17,17 +17,36 @@
 package dev.plejman.keeptix
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dev.plejman.keeptix.lock.LockSession
 import dev.plejman.keeptix.lock.RootSignals
+import dev.plejman.keeptix.remind.Reminders
 import dev.plejman.keeptix.vault.Vault
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class KeeptixApp : Application() {
-    val vault: Vault by lazy { Vault.open(this) }
+    /** Outlives screens: reminder re-checks started by vault changes finish even if the UI closes. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val vault: Vault by lazy {
+        Vault.open(this).also { v -> v.onChanged { recheckReminders() } }
+    }
+
+    fun recheckReminders() {
+        appScope.launch { Reminders.check(this@KeeptixApp) }
+    }
 
     /** Monotonic clock: changing the wall-clock time cannot extend the unlock window. */
     val lockSession = LockSession(clock = { SystemClock.elapsedRealtime().milliseconds })
@@ -36,6 +55,16 @@ class KeeptixApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Locking the phone ends the Keeptix session at once: no 5-minute grace for whoever
+        // picks up a just-locked phone. Tile and reminder entries accept a fresh device unlock.
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = lockSession.lock()
+            },
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = lockSession.onForeground()
             override fun onStop(owner: LifecycleOwner) = lockSession.onBackground()

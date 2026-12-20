@@ -141,6 +141,10 @@ val permissionAllowList = listOf(
     "dev.plejman.keeptix.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
     // App lock (PRD story 27): BiometricPrompt. Normal permission, no data access.
     "android.permission.USE_BIOMETRIC",
+    // Pre-event reminders (PRD story 21). Runtime permission; the user can refuse.
+    "android.permission.POST_NOTIFICATIONS",
+    // Re-arms the next reminder alarm after a reboot; reads nothing.
+    "android.permission.RECEIVE_BOOT_COMPLETED",
 )
 
 /** Domains of <data-extraction-rules> that must all be excluded. */

@@ -17,6 +17,7 @@
 package dev.plejman.keeptix.vault
 
 import android.content.Context
+import androidx.room.InvalidationTracker
 import androidx.room.Room
 import dev.plejman.keeptix.code.CodeFormat
 import java.io.Closeable
@@ -58,6 +59,15 @@ class Vault private constructor(private val db: VaultDatabase) : Closeable {
         dao.upcoming(now.toEpochMilli(), NO_END_GRACE.toMillis()).map { rows -> rows.map { it.toModel() } }
 
     suspend fun delete(id: Long) = dao.delete(id)
+
+    /** Calls [listener] after any write to reservations or codes, from any screen. */
+    fun onChanged(listener: () -> Unit) {
+        db.invalidationTracker.addObserver(
+            object : InvalidationTracker.Observer(arrayOf("reservation", "code")) {
+                override fun onInvalidated(tables: Set<String>) = listener()
+            },
+        )
+    }
 
     override fun close() = db.close()
 

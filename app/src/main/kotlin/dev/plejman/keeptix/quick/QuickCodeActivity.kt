@@ -23,11 +23,12 @@ import androidx.fragment.app.FragmentActivity
 import dev.plejman.keeptix.KeeptixApp
 import dev.plejman.keeptix.lock.LockGate
 import dev.plejman.keeptix.lock.RecentDeviceUnlock
+import dev.plejman.keeptix.remind.Reminders
 import dev.plejman.keeptix.ui.KeeptixTheme
 import dev.plejman.keeptix.ui.QuickScreen
 
 /**
- * The tile's screen (PRD stories 19, 28). System UI unlocks the phone before opening it, so a
+ * The tile's and the reminder's screen (PRD stories 19, 21, 28). System UI unlocks the phone before opening it, so a
  * hardware-proven unlock in the last few seconds counts and the owner is asked only once;
  * otherwise the usual app lock applies. Nothing here leads into the rest of the app.
  */
@@ -38,11 +39,12 @@ class QuickCodeActivity : FragmentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
         val app = application as KeeptixApp
+        val openId = intent.getLongExtra(Reminders.EXTRA_OPEN_ID, -1L).takeIf { it > 0 }
 
         setContent {
             KeeptixTheme {
                 LockGate(app.lockSession, this, recentDeviceUnlock = RecentDeviceUnlock::proven) {
-                    QuickScreen(app.vault)
+                    QuickScreen(app.vault, selectId = openId)
                 }
             }
         }

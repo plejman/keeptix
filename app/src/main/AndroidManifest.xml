@@ -15,6 +15,10 @@
         android:name="android.permission.ACCESS_NETWORK_STATE"
         tools:node="remove" />
 
+    <!-- Pre-event reminders (PRD story 21): posting them, and restoring the alarm after a reboot. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".KeeptixApp"
         android:allowBackup="false"
@@ -52,6 +56,17 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity="" />
+        <!-- Reminder alarm, plus the system broadcasts that drop or shift alarms. -->
+        <receiver
+            android:name=".remind.ReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Exported so System UI can bind it; only holders of BIND_QUICK_SETTINGS_TILE may. -->
         <service
             android:name=".quick.KeeptixTileService"

@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,16 +47,24 @@ import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpcomingScreen(vault: Vault, rootWarning: Boolean, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
+fun UpcomingScreen(
+    vault: Vault,
+    rootWarning: Boolean,
+    onOpen: (Long) -> Unit,
+    onAdd: () -> Unit,
+    onSettings: () -> Unit = {},
+    banner: @Composable () -> Unit = {},
+) {
     val flow = remember(vault) { vault.upcoming(Instant.now()) }
     val reservations by flow.collectAsState(initial = null)
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Upcoming") }) },
+        topBar = { TopAppBar(title = { Text("Upcoming") }, actions = { TextButton(onClick = onSettings) { Text("Settings") } }) },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = onAdd) { Text("Add manually") } },
     ) { padding ->
         val list = reservations
         Column(Modifier.fillMaxSize().padding(padding)) {
+            banner()
             if (rootWarning) {
                 Text(
                     "This device looks rooted. Keeptix still works, but apps with root access can read its keys.",

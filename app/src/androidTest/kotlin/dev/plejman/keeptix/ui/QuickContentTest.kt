@@ -65,4 +65,10 @@ class QuickContentTest {
         compose.onNodeWithTag(QUICK_TOP_TAG).assert(hasAnyDescendant(hasText("Standing")))
         compose.onNodeWithText("Cinema").assertExists()
     }
+
+    @Test fun aReminderPutsItsOwnEventOnTopEvenIfAnotherIsNearer() {
+        compose.setContent { QuickContent(upcoming, now, selectId = 2) }
+        compose.onNodeWithTag(QUICK_TOP_TAG).assert(hasAnyDescendant(hasText("Standing")))
+        compose.onNodeWithText("Cinema").assertExists()
+    }
 }
