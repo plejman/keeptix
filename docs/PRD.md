@@ -114,6 +114,7 @@ Users: the owner and family, installed by sideload. Public repo on GitHub under 
 ### Resolved before implementation
 
 - **Calendar deep-link prototype (2026-12-20, Motorola Razr 60 Ultra, Google Calendar)**: `CUSTOM_APP_PACKAGE` / `CUSTOM_APP_URI` are stored by the provider, but Google Calendar shows no "open in app" action; a `keeptix://` URI in the description is not linkified. Decision: calendar events carry no deep link; the pre-event notification and the Quick Settings tile are the only paths to a code. Prototype source (outside the repo): `~/AI/Keeptix/prototype/calendar-custom-app/`.
+- **Calendar entries by button only (2026-12-20, owner decision)**: nothing is written to a calendar automatically. A dated reservation offers "Add to calendar", which opens the user's calendar app prefilled with title, time and place (`Intent.ACTION_INSERT`); Keeptix holds no calendar permission. Story 23 becomes opt-in per reservation; story 26 (keeping entries in sync) is dropped, since Keeptix cannot see the entries it helped create.
 - **Name**: "Keeptix" checked on GitHub and the web on 2026-12-20, with no collisions found.
 
 ## Testing Decisions
