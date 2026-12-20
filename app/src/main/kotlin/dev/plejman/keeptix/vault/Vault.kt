@@ -34,7 +34,7 @@ class Vault private constructor(private val db: VaultDatabase) : Closeable {
     private val dao = db.reservations()
 
     suspend fun save(reservation: NewReservation): Long =
-        dao.insert(reservation.toEntity(), listOf(reservation.code.toEntity(position = 0)))
+        dao.insert(reservation.toEntity(), listOfNotNull(reservation.code?.toEntity(position = 0)))
 
     suspend fun get(id: Long): Reservation? = dao.get(id)?.toModel()
 
@@ -84,7 +84,7 @@ private fun Code.toEntity(position: Int) =
     )
 
 private fun ReservationWithCodes.toModel(): Reservation {
-    val code = codes.minBy { it.position }
+    val code = codes.minByOrNull { it.position }
     return Reservation(
         id = reservation.id,
         title = reservation.title,
@@ -92,12 +92,14 @@ private fun ReservationWithCodes.toModel(): Reservation {
         end = reservation.endMillis?.let(Instant::ofEpochMilli),
         venue = reservation.venue,
         bookingNumber = reservation.bookingNumber,
-        code = Code(
-            payload = code.payload,
-            format = code.format?.let(CodeFormat::valueOf),
-            label = code.label,
-            originalPng = code.originalPng,
-            preferOriginal = code.preferOriginal,
-        ),
+        code = code?.let {
+            Code(
+                payload = it.payload,
+                format = it.format?.let(CodeFormat::valueOf),
+                label = it.label,
+                originalPng = it.originalPng,
+                preferOriginal = it.preferOriginal,
+            )
+        },
     )
 }

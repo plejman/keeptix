@@ -2,6 +2,7 @@
 
 Type: AFK
 Blocked by: #4
+Status: done 2026-12-20 (device 13/13 instrumented; real cinema ticket screenshot → date, venue, seats prefilled, film not on ticket; FI + PL confirmation texts → title, venue, date, booking prefilled)
 PRD: ../../docs/PRD.md
 
 ## What this delivers

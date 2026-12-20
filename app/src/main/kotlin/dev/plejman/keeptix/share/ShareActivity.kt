@@ -41,12 +41,15 @@ import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
 import dev.plejman.keeptix.KeeptixApp
 import dev.plejman.keeptix.extract.Draft
+import dev.plejman.keeptix.extract.BitmapPage
 import dev.plejman.keeptix.extract.MlKitScanner
+import dev.plejman.keeptix.extract.MlKitTextRecognizer
 import dev.plejman.keeptix.extract.PassExtractor
 import dev.plejman.keeptix.lock.LockGate
 import dev.plejman.keeptix.ui.EntryScreen
 import dev.plejman.keeptix.ui.KeeptixTheme
 import kotlinx.coroutines.Dispatchers
+import java.time.LocalDate
 import kotlinx.coroutines.withContext
 
 /**
@@ -67,12 +70,17 @@ class ShareActivity : FragmentActivity() {
         enableEdgeToEdge()
         val app = application as KeeptixApp
         val uri = sharedUri(intent)
+        val text = sharedText(intent)
 
         setContent {
             KeeptixTheme {
                 LockGate(app.lockSession, this) {
-                    val state by produceState<State>(State.Working, uri) {
-                        value = if (uri == null) State.Failed("Nothing was shared") else extract(uri)
+                    val state by produceState<State>(State.Working, uri, text) {
+                        value = when {
+                            uri != null -> extract(uri)
+                            text != null -> State.Ready(PassExtractor<BitmapPage>(scanner = { emptyList() }, today = LocalDate.now()).extractText(text))
+                            else -> State.Failed("Nothing was shared")
+                        }
                     }
                     when (val s = state) {
                         State.Working -> Centered { CircularProgressIndicator(); Text("Looking for codes…") }
@@ -83,8 +91,9 @@ class ShareActivity : FragmentActivity() {
                         is State.Ready -> EntryScreen(
                             vault = app.vault,
                             found = s.draft.codes,
+                            prefill = s.draft.fields,
                             heading = "Review & save",
-                            notice = if (s.draft.codes.isEmpty()) "No code found. Enter it by hand to save." else null,
+                            notice = if (s.draft.codes.isEmpty()) "No code found: type it in, or save without one." else null,
                             onDone = ::finish,
                             onSaved = { Toast.makeText(this, "Saved to Keeptix", Toast.LENGTH_SHORT).show() },
                         )
@@ -98,7 +107,11 @@ class ShareActivity : FragmentActivity() {
         try {
             val pages = SharedItemLoader(this@ShareActivity).load(uri)
             try {
-                MlKitScanner().use { scanner -> State.Ready(PassExtractor(scanner).extract(pages)) }
+                MlKitScanner().use { scanner ->
+                    MlKitTextRecognizer().use { recognizer ->
+                        State.Ready(PassExtractor(scanner, recognizer, today = LocalDate.now()).extract(pages))
+                    }
+                }
             } finally {
                 pages.forEach { it.bitmap.recycle() }
             }
@@ -108,13 +121,23 @@ class ShareActivity : FragmentActivity() {
             State.Failed(e.message.orEmpty())
         } catch (e: SecurityException) {
             State.Failed("Keeptix was not allowed to read the shared file")
+        } catch (e: Exception) {
+            // ML Kit or rendering failures must not take the app down: say so instead.
+            State.Failed("Keeptix could not read this item")
         }
     }
+
+    /** Shared plain text (story 3), capped like files are. */
+    private fun sharedText(intent: Intent?): String? =
+        intent?.takeIf { it.action == Intent.ACTION_SEND && it.type == "text/plain" }
+            ?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(MAX_TEXT_CHARS)?.takeIf { it.isNotBlank() }
 
     private fun sharedUri(intent: Intent?): Uri? =
         intent?.takeIf { it.action == Intent.ACTION_SEND }
             ?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_STREAM, Uri::class.java) }
 }
+
+private const val MAX_TEXT_CHARS = 100_000
 
 @Composable
 private fun Centered(content: @Composable () -> Unit) {

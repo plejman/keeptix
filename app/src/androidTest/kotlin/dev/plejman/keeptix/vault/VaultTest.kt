@@ -124,6 +124,12 @@ class VaultTest {
         assertEquals(draft, stored.toDraft())
     }
 
+    @Test fun reservationWithoutCodeReadsBack() = runTest {
+        val draft = cinema().copy(title = "Table for two", code = null)
+
+        assertEquals(draft, vault.get(vault.save(draft))!!.toDraft())
+    }
+
     @Test fun originalCropIsNotStoredInPlaintext() = runTest {
         val canary = "CROP-CANARY-0xBADC0DE".toByteArray()
         vault.save(cinema().copy(code = Code("X", CodeFormat.QR, "", originalPng = canary, preferOriginal = false)))
