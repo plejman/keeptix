@@ -17,7 +17,12 @@
 package dev.plejman.keeptix
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -50,6 +55,16 @@ class KeeptixApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Locking the phone ends the Keeptix session at once: no 5-minute grace for whoever
+        // picks up a just-locked phone. Tile and reminder entries accept a fresh device unlock.
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = lockSession.lock()
+            },
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = lockSession.onForeground()
             override fun onStop(owner: LifecycleOwner) = lockSession.onBackground()

@@ -27,8 +27,8 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.plejman.keeptix.KeeptixApp
-import dev.plejman.keeptix.MainActivity
 import dev.plejman.keeptix.R
+import dev.plejman.keeptix.quick.QuickCodeActivity
 import dev.plejman.keeptix.vault.Reservation
 import java.time.Instant
 import java.time.ZoneId
@@ -91,7 +91,9 @@ object Reminders {
     private fun notification(context: Context, r: Reservation): Notification {
         val open = PendingIntent.getActivity(
             context, r.id.toInt(),
-            Intent(context, MainActivity::class.java)
+            // The tile's screen with this reservation on top: not exported, so it may accept a
+            // fresh device unlock (the lock screen asks first) without opening that to other apps.
+            Intent(context, QuickCodeActivity::class.java)
                 .putExtra(EXTRA_OPEN_ID, r.id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

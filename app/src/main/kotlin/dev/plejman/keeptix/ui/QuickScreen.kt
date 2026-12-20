@@ -50,17 +50,20 @@ const val QUICK_TOP_TAG = "quickTop"
 
 /** The Quick Settings tile's screen (PRD stories 19, 20), fed from the vault. */
 @Composable
-fun QuickScreen(vault: Vault) {
+fun QuickScreen(vault: Vault, selectId: Long? = null) {
     val now = remember { Instant.now() }
     val upcoming by remember(vault) { vault.upcoming(now) }.collectAsState(initial = null)
     MaxBrightnessAndScreenOn()
-    upcoming?.let { QuickContent(it, now) }
+    upcoming?.let { QuickContent(it, now, selectId) }
 }
 
-/** Nearest event's code on top, the other upcoming events below; tapping one brings its code up. */
+/**
+ * [selectId]'s code (a reminder's event) or else the nearest event's code on top, the other
+ * upcoming events below; tapping one brings its code up.
+ */
 @Composable
-fun QuickContent(upcoming: List<Reservation>, now: Instant) {
-    var selectedId by rememberSaveable { mutableStateOf(nearest(upcoming, now)?.id) }
+fun QuickContent(upcoming: List<Reservation>, now: Instant, selectId: Long? = null) {
+    var selectedId by rememberSaveable { mutableStateOf(selectId?.takeIf { id -> upcoming.any { it.id == id } } ?: nearest(upcoming, now)?.id) }
     val selected = upcoming.firstOrNull { it.id == selectedId }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()

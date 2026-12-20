@@ -68,14 +68,12 @@ class MainActivity : FragmentActivity() {
         val vault = app.vault
         val reminderSettings = ReminderSettings(this)
         app.recheckReminders()
-        // A reminder notification opens its reservation's code, behind the same lock (story 21, 28).
-        val openId = intent.getLongExtra(Reminders.EXTRA_OPEN_ID, -1L).takeIf { it > 0 }
 
         setContent {
             KeeptixTheme {
                 LockGate(app.lockSession, this) {
                     // Screen state: null = list, NEW_ENTRY / SETTINGS, otherwise the reservation id on the code screen.
-                    var screen by rememberSaveable { mutableStateOf(openId) }
+                    var screen by rememberSaveable { mutableStateOf<Long?>(null) }
                     BackHandler(enabled = screen != null) { screen = null }
                     when (val current = screen) {
                         null -> UpcomingScreen(
