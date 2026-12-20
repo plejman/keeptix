@@ -23,6 +23,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -88,13 +90,30 @@ fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (r.codes.isEmpty()) Text("No code: show your booking details") else CodePager(r.codes)
+            when {
+                r.wipedAt != null -> Text("Codes and booking number removed ${r.wipedAt.display()} (retention)")
+                r.codes.isEmpty() -> Text("No code: show your booking details")
+                else -> CodePager(r.codes)
+            }
             listOfNotNull(r.start?.display(), r.venue, r.bookingNumber.takeIf { it.isNotBlank() }?.let { "Booking $it" })
                 .filter { it.isNotBlank() }
                 .forEach { Text(it) }
             calendarEntry(r)?.let { entry ->
                 val context = LocalContext.current
                 OutlinedButton(onClick = { addToCalendar(context, entry) }) { Text("Add to calendar") }
+            }
+            r.expires?.let { Text("Expires ${it.display()}") }
+            if (r.wipedAt == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Keep forever")
+                    Switch(
+                        checked = r.keepForever,
+                        onCheckedChange = { keep ->
+                            reservation = r.copy(keepForever = keep)
+                            scope.launch { vault.setKeepForever(id, keep) }
+                        },
+                    )
+                }
             }
             r.source.description?.let {
                 Text("Source: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

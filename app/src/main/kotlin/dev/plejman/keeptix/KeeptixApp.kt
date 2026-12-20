@@ -29,6 +29,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import dev.plejman.keeptix.lock.LockSession
 import dev.plejman.keeptix.lock.RootSignals
 import dev.plejman.keeptix.remind.Reminders
+import dev.plejman.keeptix.retention.Retention
 import dev.plejman.keeptix.vault.Vault
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,12 @@ class KeeptixApp : Application() {
 
     fun recheckReminders() {
         appScope.launch { Reminders.check(this@KeeptixApp) }
+    }
+
+    /** On app start and settings change; the daily alarm covers the days the app stays closed. */
+    fun runRetention() {
+        Retention.scheduleDaily(this)
+        appScope.launch { Retention.run(this@KeeptixApp) }
     }
 
     /** Monotonic clock: changing the wall-clock time cannot extend the unlock window. */

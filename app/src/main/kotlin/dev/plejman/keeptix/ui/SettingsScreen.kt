@@ -34,12 +34,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.plejman.keeptix.remind.ReminderSettings
+import dev.plejman.keeptix.retention.RetentionSettings
 
 /** Reminder lead time (PRD story 21); later also retention and backup. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: ReminderSettings, onChanged: () -> Unit, onClose: () -> Unit) {
+fun SettingsScreen(
+    settings: ReminderSettings,
+    retention: RetentionSettings,
+    onChanged: () -> Unit,
+    onRetentionChanged: () -> Unit,
+    onClose: () -> Unit,
+) {
     var lead by remember { mutableIntStateOf(settings.leadMinutes) }
+    var archiveHours by remember { mutableIntStateOf(retention.archiveAfterHours) }
+    var wipeDays by remember { mutableIntStateOf(retention.wipeAfterDays) }
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Settings") }, navigationIcon = { TextButton(onClick = onClose) { Text("Back") } })
@@ -62,6 +71,39 @@ fun SettingsScreen(settings: ReminderSettings, onChanged: () -> Unit, onClose: (
             }
             Text(
                 "The notification shows the event's title and time only when the phone is unlocked.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("Move to Archive after the event", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RetentionSettings.ARCHIVE_CHOICES.forEach { hours ->
+                    FilterChip(
+                        selected = archiveHours == hours,
+                        onClick = {
+                            archiveHours = hours
+                            retention.archiveAfterHours = hours
+                            onRetentionChanged()
+                        },
+                        label = { Text(if (hours == 0) "At the end" else if (hours < 48) "$hours h" else "${hours / 24} days") },
+                    )
+                }
+            }
+            Text("Remove codes from archived items after", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RetentionSettings.WIPE_CHOICES.forEach { days ->
+                    FilterChip(
+                        selected = wipeDays == days,
+                        onClick = {
+                            wipeDays = days
+                            retention.wipeAfterDays = days
+                            onRetentionChanged()
+                        },
+                        label = { Text(if (days == 365) "1 year" else "$days days") },
+                    )
+                }
+            }
+            Text(
+                "Codes, original images and the booking number are removed; title, place and time stay. " +
+                    "\"Keep forever\" on a reservation skips this.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

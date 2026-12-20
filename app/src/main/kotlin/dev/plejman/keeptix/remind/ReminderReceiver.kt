@@ -18,6 +18,7 @@ package dev.plejman.keeptix.remind
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import dev.plejman.keeptix.retention.Retention
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,7 +35,13 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                Reminders.check(context)
+                if (intent.action == ACTION_DAILY) {
+                    Retention.run(context)
+                } else {
+                    Reminders.check(context)
+                    // Alarms are lost on reboot and app update: re-arm the daily retention run too.
+                    if (intent.action != ACTION_ALARM) Retention.scheduleDaily(context)
+                }
             } finally {
                 pending.finish()
             }
@@ -43,8 +50,10 @@ class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_ALARM = "dev.plejman.keeptix.REMINDER_ALARM"
+        const val ACTION_DAILY = "dev.plejman.keeptix.RETENTION_DAILY"
         private val HANDLED = setOf(
             ACTION_ALARM,
+            ACTION_DAILY,
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,

@@ -90,6 +90,7 @@ fun EntryScreen(
     val prefillStart = prefill?.time?.start?.atZone(zone)?.toInstant()?.toEpochMilli()
     var startMillis by rememberSaveable { mutableStateOf(prefillStart) }
     var endMillis by rememberSaveable { mutableStateOf(prefill?.time?.end?.atZone(zone)?.toInstant()?.toEpochMilli()) }
+    var expiresMillis by rememberSaveable { mutableStateOf<Long?>(null) }
     val start = startMillis?.let(Instant::ofEpochMilli)
     val end = endMillis?.let(Instant::ofEpochMilli)
     var payload by rememberSaveable { mutableStateOf("") }
@@ -123,7 +124,12 @@ fun EntryScreen(
             )
             if (prefill?.time?.certain == false && startMillis == prefillStart) CheckHint()
             if (start == null) {
-                Text("No date: kept until you delete it (season pass, gift card)", style = MaterialTheme.typography.bodySmall)
+                Text("No date: kept until it expires or you delete it (season pass, gift card)", style = MaterialTheme.typography.bodySmall)
+                DateTimeField(
+                    label = "Expires (optional)", value = expiresMillis?.let(Instant::ofEpochMilli), initial = null,
+                    onChange = { expiresMillis = it.toEpochMilli() },
+                    onClear = { expiresMillis = null },
+                )
             } else {
                 DateTimeField(
                     label = "Ends (optional)", value = end, initial = start,
@@ -162,6 +168,7 @@ fun EntryScreen(
                             }
                         }
                         buildDraft(title, start, end, venue, booking, codes, source, validatePayload = found.isEmpty())
+                            .copy(expires = expiresMillis?.takeIf { start == null }?.let(Instant::ofEpochMilli))
                     }
                     draft.fold(
                         onSuccess = { scope.launch { if (updateId != null) vault.update(updateId, it) else vault.save(it); onSaved(); onDone() } },

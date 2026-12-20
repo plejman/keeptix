@@ -49,8 +49,14 @@ class Vault private constructor(private val db: VaultDatabase) : Closeable {
     suspend fun merge(id: Long, codes: List<Code>) = dao.append(id, codes.map { it.toEntity(position = 0) })
 
     /** Replaces details and codes of reservation [id], e.g. a rebooked flight (story 9). */
-    suspend fun update(id: Long, reservation: NewReservation) =
-        dao.replace(reservation.toEntity().copy(id = id), reservation.codes.mapIndexed { i, c -> c.toEntity(position = i) })
+    /** Replaces details and codes; "keep forever" stays as the user set it. */
+    suspend fun update(id: Long, reservation: NewReservation) {
+        val keep = dao.get(id)?.reservation?.keepForever ?: false
+        dao.replace(
+            reservation.toEntity().copy(id = id, keepForever = keep || reservation.keepForever),
+            reservation.codes.mapIndexed { i, c -> c.toEntity(position = i) },
+        )
+    }
 
     suspend fun get(id: Long): Reservation? = dao.get(id)?.toModel()
 
@@ -59,6 +65,14 @@ class Vault private constructor(private val db: VaultDatabase) : Closeable {
         dao.upcoming(now.toEpochMilli(), NO_END_GRACE.toMillis()).map { rows -> rows.map { it.toModel() } }
 
     suspend fun delete(id: Long) = dao.delete(id)
+
+    /** Every reservation, upcoming and archived, soonest first, undated last. */
+    fun all(): Flow<List<Reservation>> = dao.all().map { rows -> rows.map { it.toModel() } }
+
+    /** Removes codes, original crops and the booking number; keeps what, where and when (story 32). */
+    suspend fun wipe(id: Long, at: Instant) = dao.wipe(id, at.toEpochMilli())
+
+    suspend fun setKeepForever(id: Long, keep: Boolean) = dao.setKeepForever(id, keep)
 
     /** Calls [listener] after any write to reservations or codes, from any screen. */
     fun onChanged(listener: () -> Unit) {
@@ -101,6 +115,8 @@ private fun NewReservation.toEntity() = ReservationEntity(
     venue = venue,
     bookingNumber = bookingNumber,
     source = source.name,
+    keepForever = keepForever,
+    expiresMillis = expires?.toEpochMilli(),
 )
 
 private fun Code.toEntity(position: Int) =
@@ -118,6 +134,9 @@ private fun ReservationWithCodes.toModel(): Reservation {
         venue = reservation.venue,
         bookingNumber = reservation.bookingNumber,
         source = Source.entries.firstOrNull { it.name == reservation.source } ?: Source.UNKNOWN,
+        keepForever = reservation.keepForever,
+        expires = reservation.expiresMillis?.let(Instant::ofEpochMilli),
+        wipedAt = reservation.wipedMillis?.let(Instant::ofEpochMilli),
         codes = codes.sortedWith(compareBy({ it.position }, { it.id })).map {
             Code(
                 payload = it.payload,

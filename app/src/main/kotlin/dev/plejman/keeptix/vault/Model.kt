@@ -61,6 +61,10 @@ data class NewReservation(
     /** In display order: seats, legs, passengers (stories 10, 11); empty for e.g. a restaurant table (story 3). */
     val codes: List<Code>,
     val source: Source,
+    /** Never wipe codes after the event (story 33). */
+    val keepForever: Boolean = false,
+    /** For undated passes: archived after this, like an end (story 18). */
+    val expires: Instant? = null,
 )
 
 data class Reservation(
@@ -72,6 +76,10 @@ data class Reservation(
     val bookingNumber: String,
     val codes: List<Code>,
     val source: Source,
+    val keepForever: Boolean = false,
+    val expires: Instant? = null,
+    /** When codes, originals and booking number were removed by retention; null = intact (story 32). */
+    val wipedAt: Instant? = null,
 )
 
 /** A ticket rarely states when it ends: without an end, an event counts as running this long after it starts. */
