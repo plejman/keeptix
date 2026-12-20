@@ -45,6 +45,8 @@ import dev.plejman.keeptix.extract.BitmapPage
 import dev.plejman.keeptix.extract.MlKitScanner
 import dev.plejman.keeptix.extract.MlKitTextRecognizer
 import dev.plejman.keeptix.extract.PassExtractor
+import dev.plejman.keeptix.pkpass.PkpassParser
+import dev.plejman.keeptix.pkpass.PkpassRejected
 import dev.plejman.keeptix.lock.LockGate
 import dev.plejman.keeptix.ui.EntryScreen
 import dev.plejman.keeptix.ui.KeeptixTheme
@@ -92,6 +94,7 @@ class ShareActivity : FragmentActivity() {
                             vault = app.vault,
                             found = s.draft.codes,
                             prefill = s.draft.fields,
+                            source = s.draft.source,
                             heading = "Review & save",
                             notice = if (s.draft.codes.isEmpty()) "No code found: type it in, or save without one." else null,
                             onDone = ::finish,
@@ -105,7 +108,10 @@ class ShareActivity : FragmentActivity() {
 
     private suspend fun extract(uri: Uri): State = withContext(Dispatchers.Default) {
         try {
-            val pages = SharedItemLoader(this@ShareActivity).load(uri)
+            val loader = SharedItemLoader(this@ShareActivity)
+            val bytes = loader.read(uri)
+            if (loader.isZip(bytes)) return@withContext State.Ready(PkpassParser().parse(bytes))
+            val pages = loader.pages(bytes)
             try {
                 MlKitScanner().use { scanner ->
                     MlKitTextRecognizer().use { recognizer ->
@@ -118,6 +124,8 @@ class ShareActivity : FragmentActivity() {
         } catch (e: ShareTooLarge) {
             State.Failed(e.message.orEmpty())
         } catch (e: UnsupportedShare) {
+            State.Failed(e.message.orEmpty())
+        } catch (e: PkpassRejected) {
             State.Failed(e.message.orEmpty())
         } catch (e: SecurityException) {
             State.Failed("Keeptix was not allowed to read the shared file")

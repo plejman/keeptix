@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,6 +98,9 @@ fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
             listOfNotNull(r.start?.display(), r.venue, r.bookingNumber.takeIf { it.isNotBlank() }?.let { "Booking $it" })
                 .filter { it.isNotBlank() }
                 .forEach { Text(it) }
+            r.source.description?.let {
+                Text("Source: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

@@ -33,11 +33,16 @@ import java.io.FileDescriptor
  */
 class SharedItemLoader(private val context: Context) {
 
-    fun load(uri: Uri): List<BitmapPage> {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it, MAX_BYTES) }
+    /** The shared file's bytes, capped at [MAX_BYTES]. */
+    fun read(uri: Uri): ByteArray =
+        context.contentResolver.openInputStream(uri)?.use { readLimited(it, MAX_BYTES) }
             ?: throw UnsupportedShare("Cannot read the shared file")
-        return if (bytes.startsWith(PDF_MAGIC)) pdfPages(bytes) else listOf(image(bytes))
-    }
+
+    /** A .pkpass is a ZIP; the MIME type is not trusted (senders often say octet-stream). */
+    fun isZip(bytes: ByteArray) = bytes.startsWith(ZIP_MAGIC)
+
+    fun pages(bytes: ByteArray): List<BitmapPage> =
+        if (bytes.startsWith(PDF_MAGIC)) pdfPages(bytes) else listOf(image(bytes))
 
     private fun image(bytes: ByteArray): BitmapPage {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -97,6 +102,7 @@ class SharedItemLoader(private val context: Context) {
         private const val PDF_LONG_SIDE_PX = 2400
         private const val MAX_PDF_SCALE = 4f
         private val PDF_MAGIC = "%PDF".toByteArray(Charsets.US_ASCII)
+        private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
     }
 }
 

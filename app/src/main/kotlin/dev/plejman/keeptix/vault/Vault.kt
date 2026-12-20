@@ -75,6 +75,7 @@ private fun NewReservation.toEntity() = ReservationEntity(
     endMillis = end?.toEpochMilli(),
     venue = venue,
     bookingNumber = bookingNumber,
+    source = source.name,
 )
 
 private fun Code.toEntity(position: Int) =
@@ -92,6 +93,7 @@ private fun ReservationWithCodes.toModel(): Reservation {
         end = reservation.endMillis?.let(Instant::ofEpochMilli),
         venue = reservation.venue,
         bookingNumber = reservation.bookingNumber,
+        source = Source.entries.firstOrNull { it.name == reservation.source } ?: Source.UNKNOWN,
         code = code?.let {
             Code(
                 payload = it.payload,

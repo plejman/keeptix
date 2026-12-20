@@ -23,7 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Reservations saved before original crops existed survive the upgrade unchanged. */
+/** Reservations saved by older versions survive each upgrade unchanged. */
 @RunWith(AndroidJUnit4::class)
 class VaultMigrationTest {
 
@@ -41,6 +41,19 @@ class VaultMigrationTest {
             db.query("SELECT payload, format, label, originalPng IS NULL, preferOriginal FROM code").use { c ->
                 c.moveToFirst()
                 assertEquals(listOf("GYM-4711", "QR", "Card", "1", "0"), (0 until 5).map(c::getString))
+            }
+        }
+    }
+
+    @Test fun version2ReservationsMigrateWithUnknownSource() {
+        helper.createDatabase(dbName, 2).use { db ->
+            db.execSQL("INSERT INTO reservation (id, title, startMillis, endMillis, venue, bookingNumber) VALUES (1, 'Gym', NULL, NULL, '', '')")
+        }
+
+        helper.runMigrationsAndValidate(dbName, 3, true).use { db ->
+            db.query("SELECT title, source FROM reservation").use { c ->
+                c.moveToFirst()
+                assertEquals(listOf("Gym", "UNKNOWN"), (0 until 2).map(c::getString))
             }
         }
     }

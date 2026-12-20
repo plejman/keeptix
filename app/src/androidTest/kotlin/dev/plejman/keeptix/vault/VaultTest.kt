@@ -60,6 +60,7 @@ class VaultTest {
         venue = "Finnkino Plevna, Tampere",
         bookingNumber = "FK-889123",
         code = Code(payload = payload, format = CodeFormat.QR, label = "Row 7 seat 12"),
+        source = Source.MANUAL,
     )
 
     @Test fun savedReservationReadsBackIdentical() = runTest {
@@ -124,6 +125,11 @@ class VaultTest {
         assertEquals(draft, stored.toDraft())
     }
 
+    @Test fun unverifiedPkpassSourceReadsBack() = runTest {
+        val id = vault.save(cinema().copy(source = Source.PKPASS_UNVERIFIED))
+        assertEquals(Source.PKPASS_UNVERIFIED, vault.get(id)?.source)
+    }
+
     @Test fun reservationWithoutCodeReadsBack() = runTest {
         val draft = cinema().copy(title = "Table for two", code = null)
 
@@ -152,4 +158,4 @@ class VaultTest {
     }
 }
 
-private fun Reservation.toDraft() = NewReservation(title, start, end, venue, bookingNumber, code)
+private fun Reservation.toDraft() = NewReservation(title, start, end, venue, bookingNumber, code, source)

@@ -17,6 +17,7 @@ package dev.plejman.keeptix.extract
 
 import dev.plejman.keeptix.code.CodeFormat
 import dev.plejman.keeptix.code.CodeRenderer
+import dev.plejman.keeptix.vault.Source
 import java.time.LocalDate
 
 /** Pixel rectangle on a page; [right] and [bottom] are exclusive. */
@@ -44,8 +45,8 @@ fun interface BarcodeScanner<P : Page> {
 class DraftCode(
     val payload: String?,
     val format: CodeFormat?,
-    /** PNG of the code as it appeared in the shared item. */
-    val originalPng: ByteArray,
+    /** PNG of the code as it appeared in the shared item; null when the item carried no image (.pkpass). */
+    val originalPng: ByteArray?,
     /** Show [originalPng] instead of a regenerated code (story 15). */
     val preferOriginal: Boolean,
 )
@@ -55,7 +56,7 @@ fun interface TextRecognizer<P : Page> {
     fun lines(page: P): List<TextLine>
 }
 
-class Draft(val codes: List<DraftCode>, val fields: ExtractedFields)
+class Draft(val codes: List<DraftCode>, val fields: ExtractedFields, val source: Source = Source.SHARED)
 
 /** Turns shared pages into a draft for the review screen (PRD stories 1, 2, 5, 15). */
 class PassExtractor<P : Page>(

@@ -41,6 +41,16 @@ data class Code(
 }
 
 /** A reservation before it is stored. `start == null` means undated (story 18). */
+/** Where a reservation came from; shown on the code screen. */
+enum class Source(val description: String?) {
+    /** Saved before the source was recorded (vault version 2 and older). */
+    UNKNOWN(null),
+    MANUAL("Typed in"),
+    SHARED("Shared file or text"),
+    /** Apple's signature is not checked (PRD: out of scope), so the pass could be forged. */
+    PKPASS_UNVERIFIED(".pkpass, unverified"),
+}
+
 data class NewReservation(
     val title: String,
     val start: Instant?,
@@ -49,6 +59,7 @@ data class NewReservation(
     val bookingNumber: String,
     /** Null for a reservation without a code, e.g. a restaurant table (story 3). */
     val code: Code?,
+    val source: Source,
 )
 
 data class Reservation(
@@ -59,4 +70,5 @@ data class Reservation(
     val venue: String,
     val bookingNumber: String,
     val code: Code?,
+    val source: Source,
 )

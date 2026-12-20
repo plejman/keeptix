@@ -39,6 +39,11 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="text/plain" />
+                <!-- .pkpass: the official type, a legacy one, and octet-stream from file managers
+                     that do not know it. The content is identified by its bytes, not this type. -->
+                <data android:mimeType="application/vnd.apple.pkpass" />
+                <data android:mimeType="application/vnd-com.apple.pkpass" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
     </application>

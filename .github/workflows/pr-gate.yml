@@ -28,11 +28,20 @@ jobs:
       # ci = assemble debug+release, unit tests, Android Lint,
       # merged-manifest permission policy (no INTERNET), license headers.
       - run: ./gradlew ci
+      # Jazzer explores the .pkpass parser for 2 minutes (PRD: fuzz tests run in CI). A finding
+      # fails this check; the crashing input is uploaded below to be added as a regression seed.
+      - name: Fuzz PkpassParser (Jazzer, time-boxed)
+        timeout-minutes: 6
+        env:
+          JAZZER_FUZZ: "1"
+        run: ./gradlew :app:testDebugUnitTest --tests '*PkpassParserFuzzTest' --rerun
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports
-          path: app/build/reports/
+          path: |
+            app/build/reports/
+            app/src/test/resources/**/crash-*
 
   codeql:
     name: CodeQL

@@ -2,6 +2,7 @@
 
 Type: AFK
 Blocked by: #4
+Status: done 2026-12-20 (device 15/15 instrumented incl. migration 2→3; manual: synthetic .pkpass shared from Files → all fields certain, QR regenerated, "Source: .pkpass, unverified" shown; no real airline/cinema pass available yet; Jazzer 2 min clean after fixing one finding)
 PRD: ../../docs/PRD.md
 
 ## What this delivers

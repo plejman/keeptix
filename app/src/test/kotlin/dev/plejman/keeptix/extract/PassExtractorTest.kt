@@ -67,7 +67,7 @@ class PassExtractorTest {
     @Test fun `each original crop scans on its own to the same payload`() {
         for (fixture in listOf("cinema-single-qr.png", "cinema-four-seats.png", "rail-binary-aztec.png", "concert-page-1.png")) {
             for (code in extract(fixture).codes) {
-                val decoded = ZxingTestScanner.decodeAll(code.originalPng).map { it.text }
+                val decoded = ZxingTestScanner.decodeAll(checkNotNull(code.originalPng)).map { it.text }
                 assertEquals("$fixture crop", listOf(code.payload), decoded)
             }
         }
