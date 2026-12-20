@@ -57,8 +57,8 @@ data class NewReservation(
     val end: Instant?,
     val venue: String,
     val bookingNumber: String,
-    /** Null for a reservation without a code, e.g. a restaurant table (story 3). */
-    val code: Code?,
+    /** In display order: seats, legs, passengers (stories 10, 11); empty for e.g. a restaurant table (story 3). */
+    val codes: List<Code>,
     val source: Source,
 )
 
@@ -69,6 +69,6 @@ data class Reservation(
     val end: Instant?,
     val venue: String,
     val bookingNumber: String,
-    val code: Code?,
+    val codes: List<Code>,
     val source: Source,
 )

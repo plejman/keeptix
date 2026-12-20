@@ -59,7 +59,10 @@ class VaultTest {
         end = start?.plus(3, HOURS),
         venue = "Finnkino Plevna, Tampere",
         bookingNumber = "FK-889123",
-        code = Code(payload = payload, format = CodeFormat.QR, label = "Row 7 seat 12"),
+        codes = listOf(
+            Code(payload = payload, format = CodeFormat.QR, label = "Row 7 seat 12"),
+            Code(payload = "$payload-B", format = CodeFormat.QR, label = "Row 7 seat 13"),
+        ),
         source = Source.MANUAL,
     )
 
@@ -71,6 +74,52 @@ class VaultTest {
 
         assertEquals(id, stored.id)
         assertEquals(draft, stored.toDraft())
+    }
+
+    @Test fun codesReadBackInTheirOrder() = runTest {
+        val seats = (1..4).map { Code("SEAT-$it", CodeFormat.QR, "Seat $it") }
+        val id = vault.save(cinema().copy(codes = seats))
+        assertEquals(seats, vault.get(id)!!.codes)
+    }
+
+    @Test fun aSharedCodeFindsTheReservationThatHoldsIt() = runTest {
+        val id = vault.save(cinema())
+        val other = vault.save(cinema(payload = "OTHER-1").copy(bookingNumber = "X-1"))
+
+        assertEquals(id, vault.findDuplicate(listOf(Code("NEW", CodeFormat.QR, ""), Code("FINNKINO-SECRET-4711-B", CodeFormat.QR, "")))?.id)
+        assertEquals(other, vault.findDuplicate(listOf(Code("OTHER-1", CodeFormat.QR, "")))?.id)
+        assertNull("same payload, other format", vault.findDuplicate(listOf(Code("OTHER-1", CodeFormat.AZTEC, ""))))
+        assertNull(vault.findDuplicate(emptyList()))
+    }
+
+    @Test fun mergeAddsOnlyMissingCodesAndKeepsDetails() = runTest {
+        val id = vault.save(cinema())
+        val before = vault.get(id)!!
+        val incoming = listOf(Code("FINNKINO-SECRET-4711", CodeFormat.QR, "dup"), Code("SEAT-14", CodeFormat.QR, "Row 7 seat 14"))
+
+        vault.merge(id, incoming)
+
+        val after = vault.get(id)!!
+        assertEquals(before.codes + incoming[1], after.codes)
+        assertEquals(before.copy(codes = after.codes), after)
+    }
+
+    @Test fun bookingNumberFindsTheReservationIgnoringCaseAndSpaces() = runTest {
+        val id = vault.save(cinema())
+        assertEquals(id, vault.findByBooking(" fk-889123 ")?.id)
+        assertNull(vault.findByBooking("FK-000000"))
+        vault.save(cinema().copy(bookingNumber = ""))
+        assertNull("a blank booking number never matches", vault.findByBooking(""))
+    }
+
+    @Test fun updateReplacesDetailsAndCodesInPlace() = runTest {
+        val id = vault.save(cinema())
+        val rebooked = cinema(start = now.plus(5, DAYS), payload = "REBOOKED-1").copy(venue = "Finnkino Tennispalatsi", source = Source.SHARED)
+
+        vault.update(id, rebooked)
+
+        assertEquals(rebooked, vault.get(id)!!.toDraft())
+        assertEquals(1, vault.upcoming(now).first().size)
     }
 
     @Test fun reservationSurvivesReopeningTheVault() = runTest {
@@ -118,7 +167,7 @@ class VaultTest {
 
     @Test fun originalCropAndUnsupportedFormatReadBackIdentical() = runTest {
         val crop = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + "crop-pixels".toByteArray()
-        val draft = cinema().copy(code = Code("ARENA-990142", format = null, label = "", originalPng = crop, preferOriginal = true))
+        val draft = cinema().copy(codes = listOf(Code("ARENA-990142", format = null, label = "", originalPng = crop, preferOriginal = true)))
 
         val stored = vault.get(vault.save(draft))!!
 
@@ -131,14 +180,14 @@ class VaultTest {
     }
 
     @Test fun reservationWithoutCodeReadsBack() = runTest {
-        val draft = cinema().copy(title = "Table for two", code = null)
+        val draft = cinema().copy(title = "Table for two", codes = emptyList())
 
         assertEquals(draft, vault.get(vault.save(draft))!!.toDraft())
     }
 
     @Test fun originalCropIsNotStoredInPlaintext() = runTest {
         val canary = "CROP-CANARY-0xBADC0DE".toByteArray()
-        vault.save(cinema().copy(code = Code("X", CodeFormat.QR, "", originalPng = canary, preferOriginal = false)))
+        vault.save(cinema().copy(codes = listOf(Code("X", CodeFormat.QR, "", originalPng = canary, preferOriginal = false))))
         vault.close()
 
         val bytes = context.getDatabasePath(dbName).readBytes()
@@ -158,4 +207,4 @@ class VaultTest {
     }
 }
 
-private fun Reservation.toDraft() = NewReservation(title, start, end, venue, bookingNumber, code, source)
+private fun Reservation.toDraft() = NewReservation(title, start, end, venue, bookingNumber, codes, source)
