@@ -21,6 +21,8 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dev.plejman.keeptix.code.CodeFormat
 import java.io.ByteArrayOutputStream
 
@@ -62,4 +64,17 @@ class MlKitScanner : BarcodeScanner<BitmapPage>, AutoCloseable {
         Barcode.FORMAT_EAN_8 -> CodeFormat.EAN_8
         else -> null
     }
+}
+
+/** ML Kit Latin text recognition, bundled model (covers EN, FI and PL). Call off the main thread. */
+class MlKitTextRecognizer : TextRecognizer<BitmapPage>, AutoCloseable {
+
+    private val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    override fun lines(page: BitmapPage): List<TextLine> =
+        Tasks.await(client.process(InputImage.fromBitmap(page.bitmap, 0))).textBlocks
+            .flatMap { it.lines }
+            .map { TextLine(it.text, it.boundingBox?.height() ?: 0) }
+
+    override fun close() = client.close()
 }

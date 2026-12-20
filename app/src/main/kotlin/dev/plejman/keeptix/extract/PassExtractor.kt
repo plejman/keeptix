@@ -17,6 +17,7 @@ package dev.plejman.keeptix.extract
 
 import dev.plejman.keeptix.code.CodeFormat
 import dev.plejman.keeptix.code.CodeRenderer
+import java.time.LocalDate
 
 /** Pixel rectangle on a page; [right] and [bottom] are exclusive. */
 data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
@@ -49,13 +50,25 @@ class DraftCode(
     val preferOriginal: Boolean,
 )
 
-class Draft(val codes: List<DraftCode>)
+/** On-device text recognition (ML Kit in the app, a fake in JVM tests). Blocking. */
+fun interface TextRecognizer<P : Page> {
+    fun lines(page: P): List<TextLine>
+}
+
+class Draft(val codes: List<DraftCode>, val fields: ExtractedFields)
 
 /** Turns shared pages into a draft for the review screen (PRD stories 1, 2, 5, 15). */
 class PassExtractor<P : Page>(
     private val scanner: BarcodeScanner<P>,
+    private val recognizer: TextRecognizer<P> = TextRecognizer { emptyList() },
+    today: LocalDate,
     private val renderer: CodeRenderer = CodeRenderer(),
 ) {
+    private val fields = FieldExtractor(DateTextParser(today))
+
+    /** Shared plain text, e.g. a booking confirmation e-mail (story 3). */
+    fun extractText(text: String): Draft = Draft(emptyList(), fields.extract(text.lines().map { TextLine(it) }))
+
     fun extract(pages: List<P>): Draft {
         val seen = mutableSetOf<Pair<String, CodeFormat?>>()
         val codes = pages.flatMap { page ->
@@ -71,7 +84,7 @@ class PassExtractor<P : Page>(
                     )
                 }
         }
-        return Draft(codes)
+        return Draft(codes, fields.extract(pages.flatMap(recognizer::lines)))
     }
 
     /** Rows top to bottom, left to right within a row (seats 1-4 laid out in a grid). */

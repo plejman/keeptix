@@ -80,19 +80,20 @@ fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val views = codeViews(r.code)
+            val code = r.code
+            val views = code?.let(::codeViews).orEmpty()
             var shown by remember(r.id) { mutableStateOf(views.firstOrNull()) }
             when (shown) {
-                CodeView.REGENERATED -> CodeImage(r.code.payload, checkNotNull(r.code.format))
-                CodeView.ORIGINAL -> OriginalImage(checkNotNull(r.code.originalPng))
-                null -> Text("No code to show")
+                CodeView.REGENERATED -> CodeImage(code!!.payload, checkNotNull(code.format))
+                CodeView.ORIGINAL -> OriginalImage(checkNotNull(code!!.originalPng))
+                null -> Text("No code: show your booking details")
             }
             if (views.size > 1) {
                 TextButton(onClick = { shown = views[(views.indexOf(shown) + 1) % views.size] }) {
                     Text(if (shown == CodeView.ORIGINAL) "Show regenerated code" else "Show original")
                 }
             }
-            Text(r.code.label)
+            code?.label?.takeIf { it.isNotBlank() }?.let { Text(it) }
             listOfNotNull(r.start?.display(), r.venue, r.bookingNumber.takeIf { it.isNotBlank() }?.let { "Booking $it" })
                 .filter { it.isNotBlank() }
                 .forEach { Text(it) }

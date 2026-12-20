@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.plejman.keeptix.extract.DraftCode
+import dev.plejman.keeptix.extract.ExtractedFields
+import dev.plejman.keeptix.extract.Field
+import java.time.ZoneId
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -75,13 +78,16 @@ fun EntryScreen(
     found: List<DraftCode> = emptyList(),
     heading: String = "New reservation",
     notice: String? = null,
+    prefill: ExtractedFields? = null,
     onSaved: () -> Unit = {},
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var venue by rememberSaveable { mutableStateOf("") }
-    var booking by rememberSaveable { mutableStateOf("") }
-    var startMillis by rememberSaveable { mutableStateOf<Long?>(null) }
-    var endMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+    val zone = ZoneId.systemDefault()
+    var title by rememberSaveable { mutableStateOf(prefill?.title?.value.orEmpty()) }
+    var venue by rememberSaveable { mutableStateOf(prefill?.venue?.value.orEmpty()) }
+    var booking by rememberSaveable { mutableStateOf(prefill?.bookingNumber?.value.orEmpty()) }
+    val prefillStart = prefill?.time?.start?.atZone(zone)?.toInstant()?.toEpochMilli()
+    var startMillis by rememberSaveable { mutableStateOf(prefillStart) }
+    var endMillis by rememberSaveable { mutableStateOf(prefill?.time?.end?.atZone(zone)?.toInstant()?.toEpochMilli()) }
     val start = startMillis?.let(Instant::ofEpochMilli)
     val end = endMillis?.let(Instant::ofEpochMilli)
     var payload by rememberSaveable { mutableStateOf("") }
@@ -104,12 +110,13 @@ fun EntryScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Field("Title", title) { title = it }
+            Field("Title", title, check = needsCheck(prefill?.title, title)) { title = it }
             DateTimeField(
                 label = "Starts", value = start, initial = null,
                 onChange = { startMillis = it.toEpochMilli() },
                 onClear = { startMillis = null; endMillis = null },
             )
+            if (prefill?.time?.certain == false && startMillis == prefillStart) CheckHint()
             if (start == null) {
                 Text("No date: kept until you delete it (season pass, gift card)", style = MaterialTheme.typography.bodySmall)
             } else {
@@ -119,10 +126,10 @@ fun EntryScreen(
                     onClear = { endMillis = null },
                 )
             }
-            Field("Venue", venue) { venue = it }
-            Field("Booking number", booking) { booking = it }
+            Field("Venue", venue, check = needsCheck(prefill?.venue, venue)) { venue = it }
+            Field("Booking number", booking, check = needsCheck(prefill?.bookingNumber, booking)) { booking = it }
             if (found.isEmpty()) {
-                Field("Code payload", payload) { payload = it }
+                Field("Code payload (empty = no code)", payload) { payload = it }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CodeFormat.entries.forEach { f ->
                         FilterChip(selected = f == format, onClick = { format = f }, label = { Text(f.name) })
@@ -139,7 +146,7 @@ fun EntryScreen(
                     val draft = runCatching {
                         val code = found.getOrNull(picked)?.let {
                             Code(it.payload.orEmpty(), it.format, label.trim(), it.originalPng, it.preferOriginal)
-                        } ?: Code(payload.trim(), format, label.trim())
+                        } ?: payload.trim().takeIf { it.isNotEmpty() }?.let { Code(it, format, label.trim()) }
                         buildDraft(title, start, end, venue, booking, code, validatePayload = found.isEmpty())
                     }
                     draft.fold(
@@ -171,9 +178,22 @@ private fun FoundCodes(found: List<DraftCode>, picked: Int, onPick: (Int) -> Uni
     }
 }
 
+/** A guessed value the user has not touched yet is highlighted (story 6). */
+private fun needsCheck(field: Field<String>?, current: String) = field != null && !field.certain && current == field.value
+
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+private fun CheckHint() =
+    Text("Check this: guessed from the ticket", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun Field(label: String, value: String, check: Boolean = false, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value, onChange,
+        label = { Text(label) },
+        singleLine = true,
+        supportingText = if (check) ({ CheckHint() }) else null,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 private fun buildDraft(
@@ -182,14 +202,13 @@ private fun buildDraft(
     endAt: Instant?,
     venue: String,
     booking: String,
-    code: Code,
+    code: Code?,
     validatePayload: Boolean,
 ): NewReservation {
     require(title.isNotBlank()) { "Title is required" }
-    if (validatePayload) {
+    if (validatePayload && code != null) {
         // Typed by hand: it must be a valid payload for the chosen format. Scanned codes
         // are kept as found; the code screen decides whether to regenerate them.
-        require(code.payload.isNotEmpty()) { "Code payload is required" }
         val format = checkNotNull(code.format) { "Manual entry always picks a format" }
         try {
             CodeRenderer().render(code.payload, format, width = 400, height = 400)

@@ -24,7 +24,8 @@ import org.junit.Test
 
 class PassExtractorTest {
 
-    private val extractor = PassExtractor(ZxingTestScanner())
+    private val today = java.time.LocalDate.of(2026, 12, 20)
+    private val extractor = PassExtractor(ZxingTestScanner(), today = today)
 
     private fun extract(vararg fixtures: String) = extractor.extract(fixtures.map(ImagePage::fixture))
 
@@ -70,5 +71,31 @@ class PassExtractorTest {
                 assertEquals("$fixture crop", listOf(code.payload), decoded)
             }
         }
+    }
+
+    @Test fun `fields come from the text recognised on every page`() {
+        val ocr = mapOf(
+            "concert-page-1.png" to listOf(TextLine("Concert: Example Band Live", 40), TextLine("24.12.2026 19:30", 30)),
+            "concert-page-2.png" to listOf(TextLine("Order number: TX0099812", 30)),
+        )
+        val pages = ocr.keys.map(ImagePage::fixture)
+        val names = pages.zip(ocr.keys).toMap()
+        val withText = PassExtractor(ZxingTestScanner(), recognizer = { page -> ocr.getValue(names.getValue(page)) }, today = today)
+
+        val draft = withText.extract(pages)
+
+        assertEquals("Example Band Live", draft.fields.title?.value)
+        assertEquals("TX0099812", draft.fields.bookingNumber?.value)
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 24, 19, 30), draft.fields.time?.start)
+        assertEquals(1, draft.codes.size)
+    }
+
+    @Test fun `shared plain text becomes a draft without codes`() {
+        val draft = extractor.extractText("Varausnumero: RV-1204\nRavintola Esimerkki\nla 3.1. klo 18.00")
+
+        assertTrue(draft.codes.isEmpty())
+        assertEquals("RV-1204", draft.fields.bookingNumber?.value)
+        assertEquals("Ravintola Esimerkki", draft.fields.venue?.value)
+        assertEquals(java.time.LocalDateTime.of(2027, 1, 3, 18, 0), draft.fields.time?.start)
     }
 }
