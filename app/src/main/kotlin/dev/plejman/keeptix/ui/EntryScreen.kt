@@ -61,9 +61,6 @@ import dev.plejman.keeptix.vault.Code
 import dev.plejman.keeptix.vault.NewReservation
 import dev.plejman.keeptix.vault.Vault
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeParseException
 import kotlinx.coroutines.launch
 
 /**
@@ -83,8 +80,10 @@ fun EntryScreen(
     var title by rememberSaveable { mutableStateOf("") }
     var venue by rememberSaveable { mutableStateOf("") }
     var booking by rememberSaveable { mutableStateOf("") }
-    var start by rememberSaveable { mutableStateOf("") }
-    var end by rememberSaveable { mutableStateOf("") }
+    var startMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+    var endMillis by rememberSaveable { mutableStateOf<Long?>(null) }
+    val start = startMillis?.let(Instant::ofEpochMilli)
+    val end = endMillis?.let(Instant::ofEpochMilli)
     var payload by rememberSaveable { mutableStateOf("") }
     var label by rememberSaveable { mutableStateOf("") }
     var format by rememberSaveable { mutableStateOf(CodeFormat.QR) }
@@ -106,8 +105,20 @@ fun EntryScreen(
         ) {
             notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             Field("Title", title) { title = it }
-            Field("Start (yyyy-MM-dd HH:mm, empty = undated)", start) { start = it }
-            Field("End (optional)", end) { end = it }
+            DateTimeField(
+                label = "Starts", value = start, initial = null,
+                onChange = { startMillis = it.toEpochMilli() },
+                onClear = { startMillis = null; endMillis = null },
+            )
+            if (start == null) {
+                Text("No date: kept until you delete it (season pass, gift card)", style = MaterialTheme.typography.bodySmall)
+            } else {
+                DateTimeField(
+                    label = "Ends (optional)", value = end, initial = start,
+                    onChange = { endMillis = it.toEpochMilli() },
+                    onClear = { endMillis = null },
+                )
+            }
             Field("Venue", venue) { venue = it }
             Field("Booking number", booking) { booking = it }
             if (found.isEmpty()) {
@@ -167,8 +178,8 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
 
 private fun buildDraft(
     title: String,
-    start: String,
-    end: String,
+    startAt: Instant?,
+    endAt: Instant?,
     venue: String,
     booking: String,
     code: Code,
@@ -186,18 +197,7 @@ private fun buildDraft(
             throw IllegalArgumentException("Payload is not a valid ${format.name}: ${e.message}", e)
         }
     }
-    val startAt = parseTime(start, "Start")
-    val endAt = parseTime(end, "End")
     require(endAt == null || startAt != null) { "End needs a start" }
     require(endAt == null || !endAt.isBefore(startAt)) { "End is before start" }
     return NewReservation(title.trim(), startAt, endAt, venue.trim(), booking.trim(), code)
-}
-
-private fun parseTime(text: String, field: String): Instant? {
-    if (text.isBlank()) return null
-    return try {
-        LocalDateTime.parse(text.trim(), dateTimeFormat).atZone(ZoneId.systemDefault()).toInstant()
-    } catch (_: DateTimeParseException) {
-        throw IllegalArgumentException("$field must look like 2026-12-24 18:30")
-    }
 }
