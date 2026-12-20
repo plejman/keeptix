@@ -31,6 +31,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +54,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.plejman.keeptix.calendar.addToCalendar
+import dev.plejman.keeptix.calendar.calendarEntry
 import dev.plejman.keeptix.code.CodeFormat
 import dev.plejman.keeptix.code.CodeRenderer
 import dev.plejman.keeptix.code.toBitmap
@@ -89,6 +92,10 @@ fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
             listOfNotNull(r.start?.display(), r.venue, r.bookingNumber.takeIf { it.isNotBlank() }?.let { "Booking $it" })
                 .filter { it.isNotBlank() }
                 .forEach { Text(it) }
+            calendarEntry(r)?.let { entry ->
+                val context = LocalContext.current
+                OutlinedButton(onClick = { addToCalendar(context, entry) }) { Text("Add to calendar") }
+            }
             r.source.description?.let {
                 Text("Source: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

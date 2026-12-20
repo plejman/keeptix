@@ -1,18 +1,19 @@
-# #10 Calendar events per leg, kept in sync
+# #10 "Add to calendar" button per reservation
 
 Type: AFK
 Blocked by: #7
+Status: done 2026-12-20 (unit: CalendarEntryTest 4; manual on Razr: button opened Google Calendar prefilled with title, time and place only; saved event visible on the desktop)
 PRD: ../../docs/PRD.md
 
 ## What this delivers
-Each dated reservation (each leg of a multi-leg trip) appears as a plain event in a calendar the user picks, with title, time and place only, and follows edits and deletes.
+A dated reservation's code screen has an "Add to calendar" button that opens the user's calendar app with a plain entry prefilled (title, time, place); the user picks the calendar and saves it there.
 
 ## Scope
-- `CalendarBridge` via `CalendarContract`; runtime calendar permissions; calendar picker in settings (story 23).
-- Minimal data only: no booking numbers, codes, names, and no deep link of any kind (story 24, 25; prototype result in PRD).
-- Update/delete events with the reservation (story 26); store event IDs in `Vault`.
+- Decision 2026-12-20 (owner): nothing is added automatically; one button per reservation, through `Intent.ACTION_INSERT` on `CalendarContract.Events`. Keeptix holds no calendar permission.
+- Minimal data only: no booking numbers, codes, seats, names, and no deep link of any kind (stories 24, 25; prototype result in PRD).
+- Consequence: edits and deletes in Keeptix do not follow into the calendar (story 26 dropped); the user changes the calendar entry by hand.
+- One entry per reservation; per-leg entries wait for #16.
 
 ## Definition of done
-- Instrumented tests against the device calendar provider: insert, update, delete, multi-leg.
-- Test asserting event description/title never contain booking number or code payload.
-- Manual: event appears in Google Calendar on the Razr and desktop.
+- Unit test asserting the entry carries title, time and place, and never the booking number, code payload or seat label; undated reservations have no entry.
+- Manual: the button opens Google Calendar prefilled on the Razr; the saved event shows on the desktop.
