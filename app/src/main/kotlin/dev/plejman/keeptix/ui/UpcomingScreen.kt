@@ -18,11 +18,10 @@ package dev.plejman.keeptix.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,10 +40,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.dp
+import dev.plejman.keeptix.retention.RetentionPolicy
 import dev.plejman.keeptix.vault.Reservation
 import dev.plejman.keeptix.vault.Vault
+import dev.plejman.keeptix.vault.effectiveEnd
 import java.time.Instant
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,13 +56,22 @@ fun UpcomingScreen(
     onOpen: (Long) -> Unit,
     onAdd: () -> Unit,
     onSettings: () -> Unit = {},
+    onArchive: () -> Unit = {},
+    policy: RetentionPolicy? = null,
     banner: @Composable () -> Unit = {},
 ) {
-    val flow = remember(vault) { vault.upcoming(Instant.now()) }
+    // Everything not yet archived: upcoming, undated, and ended ones until they move to Archive (story 31).
+    val now = remember { Instant.now() }
+    val flow = remember(vault, policy) {
+        if (policy == null) vault.upcoming(now) else vault.all().map { all -> all.filterNot { policy.isArchived(it, now) } }
+    }
     val reservations by flow.collectAsState(initial = null)
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Upcoming") }, actions = { TextButton(onClick = onSettings) { Text("Settings") } }) },
+        topBar = { TopAppBar(title = { Text("Upcoming") }, actions = {
+                    TextButton(onClick = onArchive) { Text("Archive") }
+                    TextButton(onClick = onSettings) { Text("Settings") }
+                }) },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = onAdd) { Text("Add manually") } },
     ) { padding ->
         val list = reservations
@@ -89,10 +101,27 @@ fun UpcomingScreen(
 }
 
 @Composable
-internal fun ReservationRow(reservation: Reservation, onClick: () -> Unit) {
+internal fun ReservationRow(reservation: Reservation, onClick: () -> Unit, now: Instant = Instant.now()) {
+    val ended = reservation.effectiveEnd()?.isBefore(now) == true
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        supportingContent = { Text(listOf(reservation.start?.display() ?: "Undated", reservation.venue).filter { it.isNotBlank() }.joinToString(" · ")) },
-        trailingContent = { Text(if (reservation.codes.size > 1) "${reservation.codes.size} codes" else reservation.codes.firstOrNull()?.label.orEmpty()) },
+        supportingContent = {
+            Text(
+                listOfNotNull(
+                    "Ended".takeIf { ended },
+                    reservation.start?.display() ?: reservation.expires?.let { "Undated · expires ${it.display()}" } ?: "Undated",
+                    reservation.venue,
+                ).filter { it.isNotBlank() }.joinToString(" · "),
+            )
+        },
+        trailingContent = {
+            Text(
+                when {
+                    reservation.wipedAt != null -> "Codes removed"
+                    reservation.codes.size > 1 -> "${reservation.codes.size} codes"
+                    else -> reservation.codes.firstOrNull()?.label.orEmpty()
+                },
+            )
+        },
     ) { Text(reservation.title) }
 }

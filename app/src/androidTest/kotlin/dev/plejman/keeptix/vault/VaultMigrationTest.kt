@@ -57,4 +57,17 @@ class VaultMigrationTest {
             }
         }
     }
+
+    @Test fun version3ReservationsMigrateNotKeptUndatedAndIntact() {
+        helper.createDatabase(dbName, 3).use { db ->
+            db.execSQL("INSERT INTO reservation (id, title, startMillis, endMillis, venue, bookingNumber, source) VALUES (1, 'Gym', NULL, NULL, '', 'B1', 'MANUAL')")
+        }
+
+        helper.runMigrationsAndValidate(dbName, 4, true).use { db ->
+            db.query("SELECT keepForever, expiresMillis IS NULL, wipedMillis IS NULL, bookingNumber FROM reservation").use { c ->
+                c.moveToFirst()
+                assertEquals(listOf("0", "1", "1", "B1"), (0 until 4).map(c::getString))
+            }
+        }
+    }
 }

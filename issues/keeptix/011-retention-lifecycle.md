@@ -2,6 +2,7 @@
 
 Type: AFK
 Blocked by: #4
+Status: done 2026-12-20 (unit: RetentionPolicyTest 9; device 29/29 instrumented incl. wipe, keep-forever/expiry and migration 3→4; manual on Razr: 40-day-old item archived and wiped, keep forever survives a 7-day setting, ended item stays on the list as "Ended", undated voucher shows its expiry)
 PRD: ../../docs/PRD.md
 
 ## What this delivers
@@ -9,7 +10,8 @@ Past reservations move to Archive 24 h after they end; their codes and original 
 
 ## Scope
 - `RetentionPolicy` (pure Kotlin): reservations + clock → actions (archive, wipe, skip) (stories 31–33, 18).
-- Periodic local worker applying the actions through `Vault` (cascade-delete of encrypted original files).
+- Periodic local run applying the actions through `Vault` (cascade-delete of encrypted original files): on app start, on settings change and once a day by an inexact alarm. WorkManager was not used: it would add wake-lock, foreground-service and network-state permissions.
+- Ended reservations stay on the main list marked "Ended" until archived (owner decision 2026-12-20); wiping also removes the booking number.
 - Archive screen; keep-forever toggle; undated flag with optional expiry; immediate delete (story 34).
 - Settings for both periods.
 

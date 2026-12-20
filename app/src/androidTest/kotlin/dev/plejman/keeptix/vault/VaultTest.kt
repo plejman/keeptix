@@ -159,6 +159,34 @@ class VaultTest {
         assertEquals(listOf("Gig, no end"), vault.upcoming(now).first().map { it.title })
     }
 
+    @Test fun wipeRemovesCodesAndBookingButKeepsTheLightHistory() = runTest {
+        val crop = byteArrayOf(1, 2, 3)
+        val id = vault.save(cinema().copy(codes = listOf(Code("SECRET", CodeFormat.QR, "seat", originalPng = crop))))
+        val before = vault.get(id)!!
+
+        vault.wipe(id, now)
+
+        val after = vault.get(id)!!
+        assertEquals(emptyList<Code>(), after.codes)
+        assertEquals("", after.bookingNumber)
+        assertEquals(listOf(before.title, before.venue), listOf(after.title, after.venue))
+        assertEquals(listOf(before.start, before.end), listOf(after.start, after.end))
+        assertEquals(now, after.wipedAt)
+        assertNull(vault.findDuplicate(listOf(Code("SECRET", CodeFormat.QR, ""))))
+    }
+
+    @Test fun keepForeverAndExpiryReadBack() = runTest {
+        val expires = now.plus(90, DAYS)
+        val id = vault.save(cinema(start = null).copy(title = "Voucher", expires = expires))
+        assertEquals(expires, vault.get(id)!!.expires)
+
+        vault.setKeepForever(id, true)
+        vault.update(id, cinema(start = null).copy(title = "Voucher", expires = expires))
+
+        assertEquals(true, vault.get(id)!!.keepForever)
+        assertEquals(listOf("Voucher"), vault.all().first().map { it.title })
+    }
+
     @Test fun databaseFileCannotBeOpenedWithoutTheKey() = runTest {
         vault.save(cinema())
         vault.close()

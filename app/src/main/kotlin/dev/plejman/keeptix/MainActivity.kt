@@ -50,6 +50,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.plejman.keeptix.lock.LockGate
 import dev.plejman.keeptix.remind.ReminderSettings
 import dev.plejman.keeptix.remind.Reminders
+import dev.plejman.keeptix.retention.RetentionSettings
+import dev.plejman.keeptix.ui.ArchiveScreen
 import dev.plejman.keeptix.ui.CodeScreen
 import dev.plejman.keeptix.ui.EntryScreen
 import dev.plejman.keeptix.ui.KeeptixTheme
@@ -67,14 +69,20 @@ class MainActivity : FragmentActivity() {
         val app = application as KeeptixApp
         val vault = app.vault
         val reminderSettings = ReminderSettings(this)
+        val retentionSettings = RetentionSettings(this)
         app.recheckReminders()
+        app.runRetention()
 
         setContent {
             KeeptixTheme {
                 LockGate(app.lockSession, this) {
                     // Screen state: null = list, NEW_ENTRY / SETTINGS, otherwise the reservation id on the code screen.
                     var screen by rememberSaveable { mutableStateOf<Long?>(null) }
-                    BackHandler(enabled = screen != null) { screen = null }
+                    // A code opened from Archive goes back to Archive.
+                    var fromArchive by rememberSaveable { mutableStateOf(false) }
+                    val back = { screen = if (fromArchive && (screen ?: 0) > 0) ARCHIVE else null; if (screen == null) fromArchive = false }
+                    BackHandler(enabled = screen != null) { back() }
+                    val policy = remember(screen) { retentionSettings.policy() }
                     when (val current = screen) {
                         null -> UpcomingScreen(
                             vault,
@@ -82,11 +90,20 @@ class MainActivity : FragmentActivity() {
                             onOpen = { screen = it },
                             onAdd = { screen = NEW_ENTRY },
                             onSettings = { screen = SETTINGS },
+                            onArchive = { screen = ARCHIVE; fromArchive = true },
+                            policy = policy,
                             banner = { NotificationBanner(reminderSettings) },
                         )
                         NEW_ENTRY -> EntryScreen(vault, onDone = { screen = null })
-                        SETTINGS -> SettingsScreen(reminderSettings, onChanged = app::recheckReminders, onClose = { screen = null })
-                        else -> CodeScreen(vault, current, onClose = { screen = null })
+                        SETTINGS -> SettingsScreen(
+                            reminderSettings, retentionSettings,
+                            onChanged = app::recheckReminders, onRetentionChanged = app::runRetention, onClose = { screen = null },
+                        )
+                        ARCHIVE -> ArchiveScreen(
+                            vault, policy, retentionSettings.wipeAfterDays,
+                            onOpen = { screen = it }, onClose = { fromArchive = false; screen = null },
+                        )
+                        else -> CodeScreen(vault, current, onClose = back)
                     }
                 }
             }
@@ -129,5 +146,6 @@ class MainActivity : FragmentActivity() {
     private companion object {
         const val NEW_ENTRY = -1L
         const val SETTINGS = -2L
+        const val ARCHIVE = -3L
     }
 }

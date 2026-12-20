@@ -43,6 +43,9 @@ internal data class ReservationEntity(
     val bookingNumber: String,
     /** [Source] name. */
     @ColumnInfo(defaultValue = "UNKNOWN") val source: String,
+    @ColumnInfo(defaultValue = "0") val keepForever: Boolean = false,
+    val expiresMillis: Long? = null,
+    val wipedMillis: Long? = null,
 )
 
 @Entity(
@@ -114,6 +117,23 @@ internal interface ReservationDao {
     @Query("DELETE FROM code WHERE reservationId = :id")
     suspend fun deleteCodes(id: Long)
 
+    @Transaction
+    @Query("SELECT * FROM reservation ORDER BY startMillis IS NULL, startMillis, id")
+    fun all(): Flow<List<ReservationWithCodes>>
+
+    @Query("UPDATE reservation SET keepForever = :keep WHERE id = :id")
+    suspend fun setKeepForever(id: Long, keep: Boolean)
+
+    @Query("UPDATE reservation SET bookingNumber = '', wipedMillis = :atMillis WHERE id = :id")
+    suspend fun markWiped(id: Long, atMillis: Long)
+
+    /** Codes and their original crops go; title, venue and times stay (story 32). */
+    @Transaction
+    suspend fun wipe(id: Long, atMillis: Long) {
+        deleteCodes(id)
+        markWiped(id, atMillis)
+    }
+
     @Update suspend fun update(reservation: ReservationEntity)
 
     /** Adds [codes] not already held (same payload and format) after the existing ones. */
@@ -136,9 +156,9 @@ internal interface ReservationDao {
 
 @Database(
     entities = [ReservationEntity::class, CodeEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 internal abstract class VaultDatabase : RoomDatabase() {
     abstract fun reservations(): ReservationDao
