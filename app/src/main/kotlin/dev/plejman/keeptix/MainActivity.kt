@@ -18,7 +18,6 @@ package dev.plejman.keeptix
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,30 +30,41 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
+import dev.plejman.keeptix.lock.LockGate
 import dev.plejman.keeptix.ui.CodeScreen
 import dev.plejman.keeptix.ui.EntryScreen
 import dev.plejman.keeptix.ui.UpcomingScreen
 
-class MainActivity : ComponentActivity() {
+/** FragmentActivity: BiometricPrompt needs it. */
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Every Keeptix screen shows personal data: block screenshots and the recents
         // thumbnail for the whole activity (PRD story 17).
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
-        val vault = (application as KeeptixApp).vault
+        val app = application as KeeptixApp
+        val vault = app.vault
 
         setContent {
             val context = LocalContext.current
             val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             MaterialTheme(colorScheme = colors) {
-                // Screen state: null = list, -1 = new entry, otherwise the reservation id on the code screen.
-                var screen by rememberSaveable { mutableStateOf<Long?>(null) }
-                BackHandler(enabled = screen != null) { screen = null }
-                when (val current = screen) {
-                    null -> UpcomingScreen(vault, onOpen = { screen = it }, onAdd = { screen = NEW_ENTRY })
-                    NEW_ENTRY -> EntryScreen(vault, onDone = { screen = null })
-                    else -> CodeScreen(vault, current, onClose = { screen = null })
+                LockGate(app.lockSession, this) {
+                    // Screen state: null = list, -1 = new entry, otherwise the reservation id on the code screen.
+                    var screen by rememberSaveable { mutableStateOf<Long?>(null) }
+                    BackHandler(enabled = screen != null) { screen = null }
+                    when (val current = screen) {
+                        null -> UpcomingScreen(
+                            vault,
+                            rootWarning = app.likelyRooted,
+                            onOpen = { screen = it },
+                            onAdd = { screen = NEW_ENTRY },
+                        )
+                        NEW_ENTRY -> EntryScreen(vault, onDone = { screen = null })
+                        else -> CodeScreen(vault, current, onClose = { screen = null })
+                    }
                 }
             }
         }

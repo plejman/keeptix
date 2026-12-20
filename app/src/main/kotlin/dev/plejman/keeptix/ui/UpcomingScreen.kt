@@ -16,7 +16,12 @@
 
 package dev.plejman.keeptix.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,7 +46,7 @@ import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpcomingScreen(vault: Vault, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
+fun UpcomingScreen(vault: Vault, rootWarning: Boolean, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
     val flow = remember(vault) { vault.upcoming(Instant.now()) }
     val reservations by flow.collectAsState(initial = null)
 
@@ -50,15 +55,24 @@ fun UpcomingScreen(vault: Vault, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
         floatingActionButton = { ExtendedFloatingActionButton(onClick = onAdd) { Text("Add manually") } },
     ) { padding ->
         val list = reservations
-        if (list != null && list.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("No reservations yet")
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (rootWarning) {
+                Text(
+                    "This device looks rooted. Keeptix still works, but apps with root access can read its keys.",
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
+                )
             }
-        } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-                items(list.orEmpty(), key = { it.id }) { reservation ->
-                    ReservationRow(reservation, onClick = { onOpen(reservation.id) })
-                    HorizontalDivider()
+            if (list != null && list.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No reservations yet")
+                }
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(list.orEmpty(), key = { it.id }) { reservation ->
+                        ReservationRow(reservation, onClick = { onOpen(reservation.id) })
+                        HorizontalDivider()
+                    }
                 }
             }
         }

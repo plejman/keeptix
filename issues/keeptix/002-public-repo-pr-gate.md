@@ -1,6 +1,7 @@
 # #2 Publish public repo + pull-request security gate
 
 Type: human-in-the-loop
+Status: done 2026-12-20
 Blocked by: #1
 PRD: ../../docs/PRD.md
 
