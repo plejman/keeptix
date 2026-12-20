@@ -121,6 +121,9 @@ class ShareActivity : FragmentActivity() {
             State.Failed(e.message.orEmpty())
         } catch (e: SecurityException) {
             State.Failed("Keeptix was not allowed to read the shared file")
+        } catch (e: Exception) {
+            // ML Kit or rendering failures must not take the app down: say so instead.
+            State.Failed("Keeptix could not read this item")
         }
     }
 

@@ -135,7 +135,7 @@ class DateTextParser(private val today: LocalDate) {
         val DAY_MONTH_NAME = Regex("""(?<![\d.])(\d{1,2})\.?\s+(\p{L}{3,})\.?(?:,?\s+(\d{4}))?(?!\d)""")
         val MONTH_NAME_DAY = Regex("""(?<!\p{L})(\p{L}{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?!\d)(?:,?\s+(\d{4}))?(?!\d)""", I)
         val TIME = Regex(
-            """(?<![\d.:])(\d{1,2})[:.](\d{2})(?![\d.:])(?:\s*([ap])\.?\s?m\b\.?)?(?!\s*(?:€|eur|zł|pln|kr|\$))""", I,
+            """(?<![\d.:])(\d{1,2})[.:](\d{2})(?![\d.:])(?:\s*([ap])\.?\s?m\b\.?)?(?!\s*(?:€|eur|zł|pln|kr|\$))""", I,
         )
         val HOUR_ONLY = Regex("""\b(?:klo|kl\.|godz\.?|at|o)\s+(\d{1,2})(?![\d:.])""", I)
         val RANGE_GAP = Regex("""\s*[-–—]\s*""")
