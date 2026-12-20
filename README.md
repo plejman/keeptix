@@ -16,6 +16,10 @@ Security checks wired into `check`:
 - `verify<Variant>ManifestPolicy`: every permission in the **merged** manifest must be on an allow-list (`INTERNET` always fails); `allowBackup=false`; data-extraction rules exclude every domain.
 - `verifyLicenseHeaders`: every Kotlin source and build script carries the Apache 2.0 header.
 
+Every pull request also runs CodeQL, Semgrep, gitleaks, OSV-Scanner (against `app/gradle.lockfile`) and actionlint; see [SECURITY.md](SECURITY.md).
+
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
+
+Planned on-device extraction uses Google ML Kit (bundled models), a closed-source component under Google's own terms; it is not covered by this project's license.

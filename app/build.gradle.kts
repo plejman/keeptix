@@ -94,6 +94,13 @@ dependencies {
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }
 
+// Lock what ships and what tests run on: app/gradle.lockfile is the input for
+// OSV-Scanner and makes dependency changes visible in review.
+// Refresh with: ./gradlew :app:dependencies --write-locks
+configurations.matching { it.name.endsWith("RuntimeClasspath") }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
+}
+
 // ---------------------------------------------------------------------------
 // Security policy checks on the MERGED manifest (PRD story 43, MASVS evidence).
 // Every permission must be on this allow-list; INTERNET never is.
