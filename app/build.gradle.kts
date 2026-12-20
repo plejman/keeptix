@@ -58,6 +58,11 @@ android {
         compose = true
     }
 
+    // JUnit Platform: Jazzer fuzz tests are JUnit 5; the JUnit 4 tests run on the vintage engine.
+    testOptions {
+        unitTests.all { it.useJUnitPlatform() }
+    }
+
     lint {
         abortOnError = true
         checkReleaseBuilds = true
@@ -81,6 +86,7 @@ dependencies {
     androidTestImplementation(platform(libs.kotlinx.coroutines.bom))
     // Same for kotlinx-serialization: room-testing's json needs a core at least as new.
     implementation(platform(libs.kotlinx.serialization.bom))
+    implementation(libs.kotlinx.serialization.json)
     androidTestImplementation(platform(libs.kotlinx.serialization.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -103,6 +109,11 @@ dependencies {
     implementation(libs.mlkit.text.recognition)
 
     testImplementation(libs.junit)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.jazzer.junit)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    testRuntimeOnly(libs.junit.platform.launcher)
 
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)

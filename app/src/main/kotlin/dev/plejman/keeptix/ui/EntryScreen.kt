@@ -60,8 +60,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.plejman.keeptix.code.CodeFormat
 import dev.plejman.keeptix.code.CodeRenderer
+import dev.plejman.keeptix.code.toBitmap
 import dev.plejman.keeptix.vault.Code
 import dev.plejman.keeptix.vault.NewReservation
+import dev.plejman.keeptix.vault.Source
 import dev.plejman.keeptix.vault.Vault
 import java.time.Instant
 import kotlinx.coroutines.launch
@@ -79,6 +81,7 @@ fun EntryScreen(
     heading: String = "New reservation",
     notice: String? = null,
     prefill: ExtractedFields? = null,
+    source: Source = Source.MANUAL,
     onSaved: () -> Unit = {},
 ) {
     val zone = ZoneId.systemDefault()
@@ -147,7 +150,7 @@ fun EntryScreen(
                         val code = found.getOrNull(picked)?.let {
                             Code(it.payload.orEmpty(), it.format, label.trim(), it.originalPng, it.preferOriginal)
                         } ?: payload.trim().takeIf { it.isNotEmpty() }?.let { Code(it, format, label.trim()) }
-                        buildDraft(title, start, end, venue, booking, code, validatePayload = found.isEmpty())
+                        buildDraft(title, start, end, venue, booking, code, source, validatePayload = found.isEmpty())
                     }
                     draft.fold(
                         onSuccess = { scope.launch { vault.save(it); onSaved(); onDone() } },
@@ -165,7 +168,15 @@ private fun FoundCodes(found: List<DraftCode>, picked: Int, onPick: (Int) -> Uni
     Text(if (found.size == 1) "Code found" else "${found.size} codes found: pick one to save")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         found.forEachIndexed { i, code ->
-            val thumb = remember(code) { BitmapFactory.decodeByteArray(code.originalPng, 0, code.originalPng.size).asImageBitmap() }
+            val thumb = remember(code) {
+                val png = code.originalPng
+                if (png != null) {
+                    BitmapFactory.decodeByteArray(png, 0, png.size).asImageBitmap()
+                } else {
+                    // A .pkpass carries the payload, not a picture: show the regenerated code.
+                    CodeRenderer().render(code.payload.orEmpty(), checkNotNull(code.format), 0, 0).toBitmap().asImageBitmap()
+                }
+            }
             val border = if (i == picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
             Column(
                 Modifier.border(3.dp, border).clickable { onPick(i) }.padding(8.dp),
@@ -203,6 +214,7 @@ private fun buildDraft(
     venue: String,
     booking: String,
     code: Code?,
+    source: Source,
     validatePayload: Boolean,
 ): NewReservation {
     require(title.isNotBlank()) { "Title is required" }
@@ -218,5 +230,5 @@ private fun buildDraft(
     }
     require(endAt == null || startAt != null) { "End needs a start" }
     require(endAt == null || !endAt.isBefore(startAt)) { "End is before start" }
-    return NewReservation(title.trim(), startAt, endAt, venue.trim(), booking.trim(), code)
+    return NewReservation(title.trim(), startAt, endAt, venue.trim(), booking.trim(), code, source)
 }

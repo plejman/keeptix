@@ -40,6 +40,8 @@ internal data class ReservationEntity(
     val endMillis: Long?,
     val venue: String,
     val bookingNumber: String,
+    /** [Source] name. */
+    @ColumnInfo(defaultValue = "UNKNOWN") val source: String,
 )
 
 @Entity(
@@ -101,9 +103,9 @@ internal interface ReservationDao {
 
 @Database(
     entities = [ReservationEntity::class, CodeEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 internal abstract class VaultDatabase : RoomDatabase() {
     abstract fun reservations(): ReservationDao
