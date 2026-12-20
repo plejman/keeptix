@@ -1,0 +1,129 @@
+/*
+ * Copyright 2026 The Keeptix authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.plejman.keeptix.vault
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.plejman.keeptix.code.CodeFormat
+import java.time.Instant
+import java.time.temporal.ChronoUnit.DAYS
+import java.time.temporal.ChronoUnit.HOURS
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class VaultTest {
+
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val dbName = "vault-test-${System.nanoTime()}.db"
+    private val now = Instant.parse("2026-12-20T12:00:00Z")
+    private lateinit var vault: Vault
+
+    @Before fun open() {
+        vault = Vault.open(context, dbName)
+    }
+
+    @After fun cleanUp() {
+        vault.close()
+        context.deleteDatabase(dbName)
+    }
+
+    private fun cinema(start: Instant? = now.plus(2, DAYS), payload: String = "FINNKINO-SECRET-4711") = NewReservation(
+        title = "Avatar 4",
+        start = start,
+        end = start?.plus(3, HOURS),
+        venue = "Finnkino Plevna, Tampere",
+        bookingNumber = "FK-889123",
+        code = Code(payload = payload, format = CodeFormat.QR, label = "Row 7 seat 12"),
+    )
+
+    @Test fun savedReservationReadsBackIdentical() = runTest {
+        val draft = cinema()
+        val id = vault.save(draft)
+
+        val stored = vault.get(id)!!
+
+        assertEquals(id, stored.id)
+        assertEquals(draft, stored.toDraft())
+    }
+
+    @Test fun reservationSurvivesReopeningTheVault() = runTest {
+        val id = vault.save(cinema())
+        vault.close()
+
+        vault = Vault.open(context, dbName)
+
+        assertEquals(cinema(), vault.get(id)!!.toDraft())
+    }
+
+    @Test fun deletedReservationIsGone() = runTest {
+        val id = vault.save(cinema())
+
+        vault.delete(id)
+
+        assertNull(vault.get(id))
+        assertEquals(emptyList<Reservation>(), vault.upcoming(now).first())
+    }
+
+    @Test fun upcomingListsFutureByStartThenUndatedAndSkipsEnded() = runTest {
+        vault.save(cinema(start = now.minus(1, DAYS)).copy(title = "Ended yesterday"))
+        vault.save(cinema(start = null).copy(title = "Gym card"))
+        vault.save(cinema(start = now.plus(5, DAYS)).copy(title = "Later"))
+        vault.save(cinema(start = now.minus(1, HOURS)).copy(title = "Running now"))
+        vault.save(cinema(start = now.plus(1, DAYS)).copy(title = "Tomorrow"))
+
+        val titles = vault.upcoming(now).first().map { it.title }
+
+        assertEquals(listOf("Running now", "Tomorrow", "Later", "Gym card"), titles)
+    }
+
+    @Test fun databaseFileCannotBeOpenedWithoutTheKey() = runTest {
+        vault.save(cinema())
+        vault.close()
+        val file = context.getDatabasePath(dbName)
+
+        assertThrows(SQLiteException::class.java) {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use {
+                it.rawQuery("SELECT count(*) FROM sqlite_master", null).use { c -> c.moveToFirst() }
+            }
+        }
+        vault = Vault.open(context, dbName)
+    }
+
+    @Test fun codePayloadIsNotStoredInPlaintext() = runTest {
+        vault.save(cinema(payload = "PLAINTEXT-CANARY-0xC0FFEE"))
+        vault.close()
+
+        val bytes = context.getDatabasePath(dbName).readBytes()
+
+        assertFalse(String(bytes, Charsets.ISO_8859_1).contains("PLAINTEXT-CANARY-0xC0FFEE"))
+        vault = Vault.open(context, dbName)
+    }
+}
+
+private fun Reservation.toDraft() = NewReservation(title, start, end, venue, bookingNumber, code)

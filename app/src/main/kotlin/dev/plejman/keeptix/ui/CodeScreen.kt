@@ -1,0 +1,128 @@
+/*
+ * Copyright 2026 The Keeptix authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.plejman.keeptix.ui
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import dev.plejman.keeptix.code.CodeFormat
+import dev.plejman.keeptix.code.CodeRenderer
+import dev.plejman.keeptix.code.toBitmap
+import dev.plejman.keeptix.vault.Reservation
+import dev.plejman.keeptix.vault.Vault
+import kotlinx.coroutines.launch
+
+/** Full-brightness, screen-on, regenerated code (PRD stories 13, 16, 17). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
+    var reservation by remember { mutableStateOf<Reservation?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(id) { reservation = vault.get(id) ?: run { onClose(); null } }
+    MaxBrightnessAndScreenOn()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(reservation?.title.orEmpty()) },
+                navigationIcon = { TextButton(onClick = onClose) { Text("Back") } },
+                actions = { TextButton(onClick = { scope.launch { vault.delete(id); onClose() } }) { Text("Delete") } },
+            )
+        },
+    ) { padding ->
+        val r = reservation ?: return@Scaffold
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CodeImage(r.code.payload, r.code.format)
+            Text(r.code.label)
+            listOfNotNull(r.start?.display(), r.venue, r.bookingNumber.takeIf { it.isNotBlank() }?.let { "Booking $it" })
+                .filter { it.isNotBlank() }
+                .forEach { Text(it) }
+        }
+    }
+}
+
+@Composable
+private fun CodeImage(payload: String, format: CodeFormat) {
+    val twoDimensional = format == CodeFormat.QR || format == CodeFormat.AZTEC
+    val ratio = when {
+        twoDimensional -> 1f
+        format == CodeFormat.PDF417 -> 2.5f
+        else -> 3f
+    }
+    val bitmap = remember(payload, format) {
+        // Render at module resolution (width/height 0 = minimal size) and scale with
+        // nearest-neighbour filtering so every module edge stays sharp.
+        CodeRenderer().render(payload, format, width = 0, height = 0).toBitmap().asImageBitmap()
+    }
+    Image(
+        bitmap = bitmap,
+        contentDescription = "${format.name} code",
+        contentScale = ContentScale.FillBounds,
+        filterQuality = FilterQuality.None,
+        modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(Color.White),
+    )
+}
+
+@Composable
+private fun MaxBrightnessAndScreenOn() {
+    val window = (LocalContext.current as Activity).window
+    val view = LocalView.current
+    DisposableEffect(window) {
+        val previous = window.attributes.screenBrightness
+        window.attributes = window.attributes.apply {
+            screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+        }
+        view.keepScreenOn = true
+        onDispose {
+            window.attributes = window.attributes.apply { screenBrightness = previous }
+            view.keepScreenOn = false
+        }
+    }
+}
