@@ -79,10 +79,13 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.biometric)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
@@ -96,6 +99,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.core)
 }
 
 // Lock what ships and what tests run on: app/gradle.lockfile is the input for
@@ -113,6 +119,8 @@ configurations.matching { it.name.endsWith("RuntimeClasspath") }.configureEach {
 val permissionAllowList = listOf(
     // Declared and used by androidx.core for non-exported dynamic receivers.
     "dev.plejman.keeptix.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    // App lock (PRD story 27): BiometricPrompt. Normal permission, no data access.
+    "android.permission.USE_BIOMETRIC",
 )
 
 /** Domains of <data-extraction-rules> that must all be excluded. */
