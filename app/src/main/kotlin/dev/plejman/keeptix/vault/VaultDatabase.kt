@@ -16,6 +16,8 @@
 
 package dev.plejman.keeptix.vault
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -57,8 +59,11 @@ internal data class CodeEntity(
     val reservationId: Long,
     val position: Int,
     val payload: String,
-    val format: String,
+    /** [dev.plejman.keeptix.code.CodeFormat] name; null = shown only as the original. */
+    val format: String?,
     val label: String,
+    val originalPng: ByteArray? = null,
+    @ColumnInfo(defaultValue = "0") val preferOriginal: Boolean = false,
 )
 
 internal data class ReservationWithCodes(
@@ -94,7 +99,12 @@ internal interface ReservationDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [ReservationEntity::class, CodeEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [ReservationEntity::class, CodeEntity::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 internal abstract class VaultDatabase : RoomDatabase() {
     abstract fun reservations(): ReservationDao
 }

@@ -21,19 +21,15 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import dev.plejman.keeptix.lock.LockGate
 import dev.plejman.keeptix.ui.CodeScreen
 import dev.plejman.keeptix.ui.EntryScreen
+import dev.plejman.keeptix.ui.KeeptixTheme
 import dev.plejman.keeptix.ui.UpcomingScreen
 
 /** FragmentActivity: BiometricPrompt needs it. */
@@ -48,9 +44,7 @@ class MainActivity : FragmentActivity() {
         val vault = app.vault
 
         setContent {
-            val context = LocalContext.current
-            val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            MaterialTheme(colorScheme = colors) {
+            KeeptixTheme {
                 LockGate(app.lockSession, this) {
                     // Screen state: null = list, -1 = new entry, otherwise the reservation id on the code screen.
                     var screen by rememberSaveable { mutableStateOf<Long?>(null) }

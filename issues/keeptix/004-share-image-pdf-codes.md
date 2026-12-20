@@ -1,6 +1,7 @@
 # #4 Share images and PDFs → extracted codes → review & save
 
 Type: AFK
+Status: done 2026-12-20 (device: 10/10 instrumented; real cinema screenshot shared, regenerated code scanned OK)
 Blocked by: #1
 PRD: ../../docs/PRD.md
 
