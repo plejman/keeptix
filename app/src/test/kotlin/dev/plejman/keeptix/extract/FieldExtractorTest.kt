@@ -56,6 +56,37 @@ class FieldExtractorTest {
         TextLine("4471-2290", 30),
     )
 
+    /** OCR of a Finnkino-style ticket screenshot: the headline is the cinema, the film is not shown. */
+    private val cinemaWithoutFilm = listOf(
+        TextLine("ALKAA: 5 PV 5 T 54 MIN 42 SEK", 28),
+        TextLine("Aurinko Tampere", 52),
+        TextLine("ZX9QK47", 34),
+        TextLine("SALI: Sali 3", 26),
+        TextLine("PAIKAT: Rivi 8, Paikat 4-5", 26),
+        TextLine("NÄYTÖSAIKA: 27.12.2026, klo 18:00", 26),
+    )
+
+    @Test fun `labelled seats are certain`() =
+        assertEquals(Field("Rivi 8, Paikat 4-5", certain = true), extractor.extract(cinemaWithoutFilm).seats)
+
+    @Test fun `a row in a data line gives likely seats`() =
+        assertEquals(Field("Rivi 4, Paikka 12", certain = false), extractor.extract(finnishCinema).seats)
+
+    @Test fun `on a ticket with a hall but no venue the headline is the venue, not the title`() {
+        val fields = extractor.extract(cinemaWithoutFilm)
+        assertEquals(Field("Aurinko Tampere", certain = false), fields.venue)
+        assertNull(fields.title)
+    }
+
+    @Test fun `a bare code under the QR is never the title`() =
+        assertNull(extractor.extract(listOf(TextLine("Kino Aurinko", 30), TextLine("ZX9QK47", 34))).title)
+
+    @Test fun `tilaustunnus labels a booking number`() =
+        assertEquals(
+            Field("ZX9QK47", certain = true),
+            extractor.extract(listOf(TextLine("Yhteensä: 45,80 €"), TextLine("Tilaustunnus: ZX9QK47"))).bookingNumber,
+        )
+
     @Test fun `largest text on a ticket is a likely title`() =
         assertEquals(Field("AVATAR: TULI JA TUHKA", certain = false), extractor.extract(finnishCinema).title)
 

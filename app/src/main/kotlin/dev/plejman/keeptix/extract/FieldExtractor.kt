@@ -27,6 +27,8 @@ data class ExtractedFields(
     val venue: Field<String>?,
     val bookingNumber: Field<String>?,
     val time: ParsedWhen?,
+    /** Seat text for the code label ("Rivi 11, Paikat 15-16"). */
+    val seats: Field<String>? = null,
 )
 
 /**
@@ -38,10 +40,21 @@ class FieldExtractor(private val dates: DateTextParser) {
     fun extract(lines: List<TextLine>): ExtractedFields {
         val clean = lines.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
         val booking = bookingNumber(clean)
-        val venue = labelled(clean, VENUE_LABEL)?.let { Field(it, true) }
+        val labelledTitle = labelled(clean, TITLE_LABEL)?.let { Field(it, true) }
+        var venue = labelled(clean, VENUE_LABEL)?.let { Field(it, true) }
             ?: clean.firstOrNull { VENUE_WORD.containsMatchIn(it.text) && !isDataLine(it.text) }?.let { Field(it.text, false) }
-        val title = labelled(clean, TITLE_LABEL)?.let { Field(it, true) } ?: guessTitle(clean, venue?.value)
-        return ExtractedFields(title, venue, booking, dates.parse(clean.joinToString("\n") { it.text }))
+        var title = labelledTitle ?: guessTitle(clean, venue?.value)
+        // A cinema ticket names its hall but often not its film: there the headline is the cinema.
+        if (venue == null && labelledTitle == null && title != null && clean.any { HALL.containsMatchIn(it.text) }) {
+            venue = title
+            title = null
+        }
+        return ExtractedFields(title, venue, booking, dates.parse(clean.joinToString("\n") { it.text }), seats(clean))
+    }
+
+    private fun seats(lines: List<TextLine>): Field<String>? {
+        labelled(lines, SEAT_LABEL)?.let { return Field(it, true) }
+        return lines.firstNotNullOfOrNull { ROW.find(it.text) }?.let { Field(it.value.trim(), false) }
     }
 
     private fun labelled(lines: List<TextLine>, label: Regex): String? =
@@ -61,7 +74,7 @@ class FieldExtractor(private val dates: DateTextParser) {
     private fun guessTitle(lines: List<TextLine>, venue: String?): Field<String>? {
         val eligible = lines.filter { l ->
             l.text != venue && l.text.count(Char::isLetter) >= 3 && !isDataLine(l.text) &&
-                !GENERIC.matches(l.text) && !GREETING.containsMatchIn(l.text)
+                !GENERIC.matches(l.text) && !GREETING.containsMatchIn(l.text) && !BOOKING_VALUE.matches(l.text)
         }
         val pick = if (lines.any { it.height > 0 }) eligible.maxByOrNull { it.height } else eligible.firstOrNull()
         return pick?.let { Field(it.text, false) }
@@ -85,11 +98,15 @@ class FieldExtractor(private val dates: DateTextParser) {
             I,
         )
         val BOOKING_LABEL = Regex(
-            """\b(?:varausnumero|varaustunnus|varauskoodi|tilausnumero|booking (?:number|reference|ref|code)|reservation (?:number|code)|confirmation (?:number|code)|order (?:number|no\.?)|numer rezerwacji|kod rezerwacji|nr rezerwacji|numer zamówienia|pnr)\b""",
+            """\b(?:varausnumero|varaustunnus|varauskoodi|tilausnumero|tilaustunnus|booking (?:number|reference|ref|code)|reservation (?:number|code)|confirmation (?:number|code)|order (?:number|no\.?)|numer rezerwacji|kod rezerwacji|nr rezerwacji|numer zamówienia|pnr)\b""",
             I,
         )
         /** At least four characters, at least one digit: "KA-889123", "4471-2290". */
         val BOOKING_VALUE = Regex("""(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{3,}""")
+        val SEAT_LABEL = Regex("""^(?:paikat|istumapaikat?|seats?|miejsca)\s*:\s*(.+)$""", I)
+        /** From the row word to the end of the line: "Sali 7, Rivi 4, Paikka 12" → "Rivi 4, Paikka 12". */
+        val ROW = Regex("""\b(?:rivi|row|rząd)\s*\d+.*""", I)
+        val HALL = Regex("""^(?:sali|hall|screen|sala|auditorium)\b""", I)
         val SEAT_OR_PRICE = Regex("""\b(?:sali|rivi|paikka|row|seat|rząd|miejsce|sala|hinta|price|cena)\b|€|(?<!\p{L})zł(?!\p{L})""", I)
         val GENERIC = Regex("""(?:e-?|mobile )?(?:ticket|lippu|bilet|e-lippu)s?""", I)
         val GREETING = Regex("""^(?:hei|moi|hyvä|hello|hi|dear|dzień dobry|szanown|witaj|do zobaczenia|kiitos|thank)""", I)

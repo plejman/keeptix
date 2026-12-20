@@ -91,7 +91,7 @@ fun EntryScreen(
     val start = startMillis?.let(Instant::ofEpochMilli)
     val end = endMillis?.let(Instant::ofEpochMilli)
     var payload by rememberSaveable { mutableStateOf("") }
-    var label by rememberSaveable { mutableStateOf("") }
+    var label by rememberSaveable { mutableStateOf(prefill?.seats?.value.orEmpty()) }
     var format by rememberSaveable { mutableStateOf(CodeFormat.QR) }
     var picked by rememberSaveable { mutableIntStateOf(0) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -138,7 +138,7 @@ fun EntryScreen(
             } else {
                 FoundCodes(found, picked) { picked = it }
             }
-            Field("Code label (seat, passenger…)", label) { label = it }
+            Field("Code label (seat, passenger…)", label, check = needsCheck(prefill?.seats, label)) { label = it }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(
                 modifier = Modifier.fillMaxWidth(),
