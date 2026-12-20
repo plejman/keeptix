@@ -5,7 +5,7 @@ ksp = "2.2.21-2.0.5"
 composeBom = "2024.10.01"
 room = "2.8.4"
 sqlcipher = "4.17.0" # 4.18+ needs compileSdk 36 (AGP 8.7 max 35)
-zxing = "3.5.3"
+zxing = "3.5.4"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.13.1" }
