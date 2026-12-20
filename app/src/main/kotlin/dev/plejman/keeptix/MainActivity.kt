@@ -16,20 +16,44 @@
 
 package dev.plejman.keeptix
 
+import android.Manifest
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.plejman.keeptix.lock.LockGate
+import dev.plejman.keeptix.remind.ReminderSettings
+import dev.plejman.keeptix.remind.Reminders
 import dev.plejman.keeptix.ui.CodeScreen
 import dev.plejman.keeptix.ui.EntryScreen
 import dev.plejman.keeptix.ui.KeeptixTheme
+import dev.plejman.keeptix.ui.SettingsScreen
 import dev.plejman.keeptix.ui.UpcomingScreen
 
 /** FragmentActivity: BiometricPrompt needs it. */
@@ -42,12 +66,16 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         val app = application as KeeptixApp
         val vault = app.vault
+        val reminderSettings = ReminderSettings(this)
+        app.recheckReminders()
+        // A reminder notification opens its reservation's code, behind the same lock (story 21, 28).
+        val openId = intent.getLongExtra(Reminders.EXTRA_OPEN_ID, -1L).takeIf { it > 0 }
 
         setContent {
             KeeptixTheme {
                 LockGate(app.lockSession, this) {
-                    // Screen state: null = list, -1 = new entry, otherwise the reservation id on the code screen.
-                    var screen by rememberSaveable { mutableStateOf<Long?>(null) }
+                    // Screen state: null = list, NEW_ENTRY / SETTINGS, otherwise the reservation id on the code screen.
+                    var screen by rememberSaveable { mutableStateOf(openId) }
                     BackHandler(enabled = screen != null) { screen = null }
                     when (val current = screen) {
                         null -> UpcomingScreen(
@@ -55,8 +83,11 @@ class MainActivity : FragmentActivity() {
                             rootWarning = app.likelyRooted,
                             onOpen = { screen = it },
                             onAdd = { screen = NEW_ENTRY },
+                            onSettings = { screen = SETTINGS },
+                            banner = { NotificationBanner(reminderSettings) },
                         )
                         NEW_ENTRY -> EntryScreen(vault, onDone = { screen = null })
+                        SETTINGS -> SettingsScreen(reminderSettings, onChanged = app::recheckReminders, onClose = { screen = null })
                         else -> CodeScreen(vault, current, onClose = { screen = null })
                     }
                 }
@@ -64,7 +95,41 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** Asks for the notification permission only while reminders are on and it is missing. */
+    @Composable
+    private fun NotificationBanner(settings: ReminderSettings) {
+        var granted by remember { mutableStateOf(Reminders.canNotify(this)) }
+        var refused by rememberSaveable { mutableStateOf(false) }
+        val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            granted = ok
+            refused = !ok
+            if (ok) (application as KeeptixApp).recheckReminders()
+        }
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(lifecycle) {
+            // Coming back from system settings: the user may have allowed notifications there.
+            val observer = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) granted = Reminders.canNotify(this@MainActivity) }
+            lifecycle.addObserver(observer)
+            onDispose { lifecycle.removeObserver(observer) }
+        }
+        if (granted || settings.lead == null) return
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Allow notifications for event reminders", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSecondaryContainer)
+            TextButton(onClick = {
+                if (refused) {
+                    startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                } else {
+                    request.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }) { Text("Allow") }
+        }
+    }
+
     private companion object {
         const val NEW_ENTRY = -1L
+        const val SETTINGS = -2L
     }
 }

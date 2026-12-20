@@ -2,6 +2,7 @@
 
 Type: AFK
 Blocked by: #3
+Status: done 2026-12-20 (unit: ReminderPlanTest 8; device 25/25 instrumented; manual on Razr: permission banner → allow; event saved 25 min ahead notified at once; event 32 min ahead notified by the inexact alarm (20:53 target, 2-min window) on the locked phone, tap → unlock → code. Legs are in #16)
 PRD: ../../docs/PRD.md
 
 ## What this delivers

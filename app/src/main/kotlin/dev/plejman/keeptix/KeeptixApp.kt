@@ -23,11 +23,25 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dev.plejman.keeptix.lock.LockSession
 import dev.plejman.keeptix.lock.RootSignals
+import dev.plejman.keeptix.remind.Reminders
 import dev.plejman.keeptix.vault.Vault
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class KeeptixApp : Application() {
-    val vault: Vault by lazy { Vault.open(this) }
+    /** Outlives screens: reminder re-checks started by vault changes finish even if the UI closes. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val vault: Vault by lazy {
+        Vault.open(this).also { v -> v.onChanged { recheckReminders() } }
+    }
+
+    fun recheckReminders() {
+        appScope.launch { Reminders.check(this@KeeptixApp) }
+    }
 
     /** Monotonic clock: changing the wall-clock time cannot extend the unlock window. */
     val lockSession = LockSession(clock = { SystemClock.elapsedRealtime().milliseconds })
