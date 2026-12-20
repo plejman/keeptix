@@ -2,7 +2,7 @@
 
 Type: AFK
 Blocked by: #4
-Status: in progress 2026-12-20 on branch feat/backup (unit: BackupCryptoTest 9, BackupFormatTest 5; device 32/32 incl. BackupTest 3; ./gradlew ci green). Owner decisions: import adds and skips duplicates; passphrase ≥ 12 chars entered twice; monthly reminder (story 38) deferred. Import via file picker only (no share-in). Remaining: manual test steps 1–5 (export timing, save/share to Bitwarden, re-import = 0, restore after delete, wrong passphrase), then PR.
+Status: in progress 2026-12-20 on branch feat/backup (unit: BackupCryptoTest 9, BackupFormatTest 5; device 32/32 incl. BackupTest 3; ./gradlew ci green). Owner decisions: import adds and skips duplicates; passphrase ≥ 12 chars entered twice; monthly reminder (story 38) dropped by the owner (confirmed 2026-12-20). Import via file picker only (no share-in). Remaining: manual test steps 1–5 (export timing, save/share to Bitwarden, re-import = 0, restore after delete, wrong passphrase), then PR.
 PRD: ../../docs/PRD.md
 
 ## What this delivers
