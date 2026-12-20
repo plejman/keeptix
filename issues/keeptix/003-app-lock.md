@@ -1,6 +1,7 @@
 # #3 App lock: biometric gate on every entry point
 
 Type: AFK
+Status: done 2026-12-20 (device: 7/7 instrumented, manual unlock, 5-min grace, new fingerprint keeps data)
 Blocked by: #1
 PRD: ../../docs/PRD.md
 
