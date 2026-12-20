@@ -2,13 +2,13 @@
 agp = "8.7.2"
 kotlin = "2.2.21"
 ksp = "2.2.21-2.0.5"
-composeBom = "2024.10.01"
-room = "2.8.4"
+composeBom = "2026.12.00"
+room = "2.8.5"
 sqlcipher = "4.17.0" # 4.18+ needs compileSdk 36 (AGP 8.7 max 35)
 zxing = "3.5.4"
 
 [libraries]
-androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.13.1" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.20.0" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.9.3" }
 androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version = "2.8.6" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
