@@ -79,6 +79,9 @@ dependencies {
     // One coroutines version for app and tests: the test APK runs against the app's classes.
     implementation(platform(libs.kotlinx.coroutines.bom))
     androidTestImplementation(platform(libs.kotlinx.coroutines.bom))
+    // Same for kotlinx-serialization: room-testing's json needs a core at least as new.
+    implementation(platform(libs.kotlinx.serialization.bom))
+    androidTestImplementation(platform(libs.kotlinx.serialization.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
