@@ -4,7 +4,7 @@ An Android wallet for tickets and reservations that keeps everything **on the de
 
 ## Build and verify
 
-Requirements: Android SDK (platform 35) in `local.properties` (`sdk.dir=…`). Gradle provisions its own JDK 17 (`gradle/gradle-daemon-jvm.properties`), so the host JDK does not matter.
+Requirements: Android SDK (platform 37.1) in `local.properties` (`sdk.dir=…`). Gradle provisions its own JDK 17 (`gradle/gradle-daemon-jvm.properties`), so the host JDK does not matter.
 
 | Command | What it proves |
 | --- | --- |

@@ -7,6 +7,11 @@ updates:
     groups:
       androidx:
         patterns: ["androidx.*"]
+    ignore:
+      # CodeQL (required check) cannot analyse Kotlin >= 2.4.30 yet.
+      # Lift once the CodeQL release notes list support for the newer Kotlin.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">= 2.4.30"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

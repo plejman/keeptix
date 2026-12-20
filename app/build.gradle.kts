@@ -21,14 +21,15 @@ import org.w3c.dom.Element
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "dev.plejman.keeptix"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "dev.plejman.keeptix"
@@ -72,6 +73,9 @@ ksp {
 
 dependencies {
     implementation(platform(libs.compose.bom))
+    // One coroutines version for app and tests: the test APK runs against the app's classes.
+    implementation(platform(libs.kotlinx.coroutines.bom))
+    androidTestImplementation(platform(libs.kotlinx.coroutines.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
