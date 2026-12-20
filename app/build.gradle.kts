@@ -46,6 +46,9 @@ android {
         }
     }
 
+    // Exported Room schemas let MigrationTestHelper build old database versions on the device.
+    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -93,6 +96,7 @@ dependencies {
     implementation(libs.sqlcipher)
 
     implementation(libs.zxing.core)
+    implementation(libs.mlkit.barcode.scanning)
 
     testImplementation(libs.junit)
 
@@ -102,6 +106,7 @@ dependencies {
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.room.testing)
 }
 
 // Lock what ships and what tests run on: app/gradle.lockfile is the input for

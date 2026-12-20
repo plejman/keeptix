@@ -19,8 +19,26 @@ package dev.plejman.keeptix.vault
 import dev.plejman.keeptix.code.CodeFormat
 import java.time.Instant
 
-/** One scannable code of a reservation (PRD stories 10–11). */
-data class Code(val payload: String, val format: CodeFormat, val label: String)
+/**
+ * One scannable code of a reservation (PRD stories 10–11). [format] is null for a symbology
+ * Keeptix cannot regenerate; then [originalPng] is the only way to show it (stories 14–15).
+ */
+data class Code(
+    val payload: String,
+    val format: CodeFormat?,
+    val label: String,
+    /** The code as cropped from the shared item, PNG; stored only inside the encrypted vault. */
+    val originalPng: ByteArray? = null,
+    val preferOriginal: Boolean = false,
+) {
+    override fun equals(other: Any?) = other is Code && payload == other.payload && format == other.format &&
+        label == other.label && preferOriginal == other.preferOriginal &&
+        (originalPng?.contentEquals(other.originalPng) ?: (other.originalPng == null))
+
+    override fun hashCode() = listOf(payload, format, label, preferOriginal, originalPng?.contentHashCode()).hashCode()
+
+    override fun toString() = "Code(format=$format, label=$label, originalPng=${originalPng?.size} B, preferOriginal=$preferOriginal)"
+}
 
 /** A reservation before it is stored. `start == null` means undated (story 18). */
 data class NewReservation(

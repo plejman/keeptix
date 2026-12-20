@@ -17,6 +17,7 @@
 package dev.plejman.keeptix.ui
 
 import android.app.Activity
+import android.graphics.BitmapFactory
 import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -79,7 +80,18 @@ fun CodeScreen(vault: Vault, id: Long, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CodeImage(r.code.payload, r.code.format)
+            val views = codeViews(r.code)
+            var shown by remember(r.id) { mutableStateOf(views.firstOrNull()) }
+            when (shown) {
+                CodeView.REGENERATED -> CodeImage(r.code.payload, checkNotNull(r.code.format))
+                CodeView.ORIGINAL -> OriginalImage(checkNotNull(r.code.originalPng))
+                null -> Text("No code to show")
+            }
+            if (views.size > 1) {
+                TextButton(onClick = { shown = views[(views.indexOf(shown) + 1) % views.size] }) {
+                    Text(if (shown == CodeView.ORIGINAL) "Show regenerated code" else "Show original")
+                }
+            }
             Text(r.code.label)
             listOfNotNull(r.start?.display(), r.venue, r.bookingNumber.takeIf { it.isNotBlank() }?.let { "Booking $it" })
                 .filter { it.isNotBlank() }
@@ -107,6 +119,19 @@ private fun CodeImage(payload: String, format: CodeFormat) {
         contentScale = ContentScale.FillBounds,
         filterQuality = FilterQuality.None,
         modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(Color.White),
+    )
+}
+
+/** The code exactly as cropped from the shared ticket, scaled without smoothing. */
+@Composable
+private fun OriginalImage(png: ByteArray) {
+    val bitmap = remember(png) { BitmapFactory.decodeByteArray(png, 0, png.size).asImageBitmap() }
+    Image(
+        bitmap = bitmap,
+        contentDescription = "Original code",
+        contentScale = ContentScale.Fit,
+        filterQuality = FilterQuality.None,
+        modifier = Modifier.fillMaxWidth().aspectRatio(bitmap.width.toFloat() / bitmap.height).background(Color.White),
     )
 }
 

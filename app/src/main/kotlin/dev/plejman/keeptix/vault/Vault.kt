@@ -78,7 +78,10 @@ private fun NewReservation.toEntity() = ReservationEntity(
 )
 
 private fun Code.toEntity(position: Int) =
-    CodeEntity(reservationId = 0, position = position, payload = payload, format = format.name, label = label)
+    CodeEntity(
+        reservationId = 0, position = position, payload = payload, format = format?.name, label = label,
+        originalPng = originalPng, preferOriginal = preferOriginal,
+    )
 
 private fun ReservationWithCodes.toModel(): Reservation {
     val code = codes.minBy { it.position }
@@ -89,6 +92,12 @@ private fun ReservationWithCodes.toModel(): Reservation {
         end = reservation.endMillis?.let(Instant::ofEpochMilli),
         venue = reservation.venue,
         bookingNumber = reservation.bookingNumber,
-        code = Code(code.payload, CodeFormat.valueOf(code.format), code.label),
+        code = Code(
+            payload = code.payload,
+            format = code.format?.let(CodeFormat::valueOf),
+            label = code.label,
+            originalPng = code.originalPng,
+            preferOriginal = code.preferOriginal,
+        ),
     )
 }

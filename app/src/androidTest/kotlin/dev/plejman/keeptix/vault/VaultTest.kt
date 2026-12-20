@@ -115,6 +115,26 @@ class VaultTest {
         vault = Vault.open(context, dbName)
     }
 
+    @Test fun originalCropAndUnsupportedFormatReadBackIdentical() = runTest {
+        val crop = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47) + "crop-pixels".toByteArray()
+        val draft = cinema().copy(code = Code("ARENA-990142", format = null, label = "", originalPng = crop, preferOriginal = true))
+
+        val stored = vault.get(vault.save(draft))!!
+
+        assertEquals(draft, stored.toDraft())
+    }
+
+    @Test fun originalCropIsNotStoredInPlaintext() = runTest {
+        val canary = "CROP-CANARY-0xBADC0DE".toByteArray()
+        vault.save(cinema().copy(code = Code("X", CodeFormat.QR, "", originalPng = canary, preferOriginal = false)))
+        vault.close()
+
+        val bytes = context.getDatabasePath(dbName).readBytes()
+
+        assertFalse(String(bytes, Charsets.ISO_8859_1).contains("CROP-CANARY-0xBADC0DE"))
+        vault = Vault.open(context, dbName)
+    }
+
     @Test fun codePayloadIsNotStoredInPlaintext() = runTest {
         vault.save(cinema(payload = "PLAINTEXT-CANARY-0xC0FFEE"))
         vault.close()
