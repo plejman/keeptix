@@ -53,9 +53,9 @@ class Vault private constructor(private val db: VaultDatabase) : Closeable {
 
     suspend fun get(id: Long): Reservation? = dao.get(id)?.toModel()
 
-    /** Not yet ended (or undated), soonest first, undated last. */
+    /** Not yet ended (see [effectiveEnd]) or undated, soonest first, undated last. */
     fun upcoming(now: Instant): Flow<List<Reservation>> =
-        dao.upcoming(now.toEpochMilli()).map { rows -> rows.map { it.toModel() } }
+        dao.upcoming(now.toEpochMilli(), NO_END_GRACE.toMillis()).map { rows -> rows.map { it.toModel() } }
 
     suspend fun delete(id: Long) = dao.delete(id)
 

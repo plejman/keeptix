@@ -152,6 +152,13 @@ class VaultTest {
         assertEquals(listOf("Running now", "Tomorrow", "Later", "Gym card"), titles)
     }
 
+    @Test fun anEventWithoutEndStaysUpcomingForTheGracePeriod() = runTest {
+        vault.save(cinema(start = now.minus(1, HOURS)).copy(title = "Gig, no end", end = null))
+        vault.save(cinema(start = now.minus(4, HOURS)).copy(title = "Old gig, no end", end = null))
+
+        assertEquals(listOf("Gig, no end"), vault.upcoming(now).first().map { it.title })
+    }
+
     @Test fun databaseFileCannotBeOpenedWithoutTheKey() = runTest {
         vault.save(cinema())
         vault.close()

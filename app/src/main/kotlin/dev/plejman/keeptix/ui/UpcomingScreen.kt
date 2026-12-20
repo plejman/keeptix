@@ -80,7 +80,7 @@ fun UpcomingScreen(vault: Vault, rootWarning: Boolean, onOpen: (Long) -> Unit, o
 }
 
 @Composable
-private fun ReservationRow(reservation: Reservation, onClick: () -> Unit) {
+internal fun ReservationRow(reservation: Reservation, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         supportingContent = { Text(listOf(reservation.start?.display() ?: "Undated", reservation.venue).filter { it.isNotBlank() }.joinToString(" · ")) },

@@ -2,6 +2,7 @@
 
 Type: AFK
 Blocked by: #3
+Status: done 2026-12-20 (device 25/25 instrumented incl. QuickContentTest + all activities lock-gated; manual on Razr: tile shows only icon + "Keeptix"; locked phone → tile → one fingerprint → nearest code, tapping an item brings its code up. Showing the code over the lock screen is impossible: System UI always unlocks the phone before a third-party tile opens anything, so the tile accepts a Keystore-proven unlock from the last 15 s instead of asking twice)
 PRD: ../../docs/PRD.md
 
 ## What this delivers

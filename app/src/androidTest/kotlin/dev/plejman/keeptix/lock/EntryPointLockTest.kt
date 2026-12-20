@@ -30,8 +30,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * PRD story 28: no entry point bypasses the lock. Every exported activity, launched
- * cold without authentication, must show the lock screen and never app content.
+ * PRD story 28: no entry point bypasses the lock. Every activity (exported ones, and those
+ * only the app itself starts, like the tile's), launched cold without authentication, must
+ * show the lock screen and never app content.
  */
 @RunWith(AndroidJUnit4::class)
 class EntryPointLockTest {
@@ -47,14 +48,16 @@ class EntryPointLockTest {
         "androidx.activity.ComponentActivity",
     )
 
-    @Test fun everyExportedActivityShowsTheLockAndNoContent() {
-        val exported = context.packageManager
+    @Test fun everyActivityShowsTheLockAndNoContent() {
+        val activities = context.packageManager
             .getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong()))
             .activities.orEmpty()
-            .filter { it.exported && it.name !in debugOnlyTooling }
-        assertTrue("expected at least one exported activity", exported.isNotEmpty())
+            // Exported library activities would still be caught by the first clause; non-exported
+            // library ones (e.g. Play services' GoogleApiActivity via ML Kit) show no app data.
+            .filter { it.name !in debugOnlyTooling && (it.exported || it.name.startsWith(context.packageName)) }
+        assertTrue("expected the main, share and tile activities", activities.size >= 3)
 
-        for (activity in exported) {
+        for (activity in activities) {
             val intent = Intent().setComponent(ComponentName(context, activity.name))
             ActivityScenario.launch<android.app.Activity>(intent).use {
                 compose.waitForIdle()

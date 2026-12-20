@@ -59,10 +59,19 @@ private const val AUTHENTICATORS = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
  * Central gate (PRD stories 27–28): [content] is composed only while [session] is
  * unlocked. Every activity hosts its UI inside this gate, so no entry point
  * (launcher, tile, notification, share sheet) can show data without unlocking.
+ *
+ * [recentDeviceUnlock] lets an entry point accept proof that the owner has just unlocked the
+ * phone (see [RecentDeviceUnlock]); only the Quick Settings tile passes it.
  */
 @Composable
-fun LockGate(session: LockSession, activity: FragmentActivity, content: @Composable () -> Unit) {
-    var unlocked by remember { mutableStateOf(session.isUnlocked()) }
+fun LockGate(
+    session: LockSession,
+    activity: FragmentActivity,
+    recentDeviceUnlock: () -> Boolean = { false },
+    content: @Composable () -> Unit,
+) {
+    fun sessionCounts() = session.isUnlocked() || recentDeviceUnlock().also { if (it) session.onAuthenticated() }
+    var unlocked by remember { mutableStateOf(sessionCounts()) }
     // Incremented on every start while locked: re-shows the prompt after the user leaves and returns.
     var promptRequest by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -70,7 +79,7 @@ fun LockGate(session: LockSession, activity: FragmentActivity, content: @Composa
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) {
-                unlocked = session.isUnlocked()
+                unlocked = sessionCounts()
                 if (!unlocked) promptRequest++
             }
         }
