@@ -69,8 +69,7 @@ fun UpcomingScreen(vault: Vault, onOpen: (Long) -> Unit, onAdd: () -> Unit) {
 private fun ReservationRow(reservation: Reservation, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = { Text(reservation.title) },
         supportingContent = { Text(listOf(reservation.start?.display() ?: "Undated", reservation.venue).filter { it.isNotBlank() }.joinToString(" · ")) },
         trailingContent = { Text(reservation.code.label) },
-    )
+    ) { Text(reservation.title) }
 }
