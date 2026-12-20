@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.5.0"
+kotlin = "2.4.21" # CodeQL supports Kotlin < 2.4.30 (2026-12); see .github/dependabot.yml
 ksp = "2.3.16"
 composeBom = "2026.12.00"
 room = "2.8.5"
