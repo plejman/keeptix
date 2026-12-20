@@ -1,7 +1,7 @@
 # #1 Walking skeleton: manual reservation → encrypted vault → code screen
 
 Type: AFK
-Status: done 2026-12-20 (local, not yet pushed)
+Status: done 2026-12-20
 Blocked by: none
 PRD: ../../docs/PRD.md
 
