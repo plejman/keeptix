@@ -121,6 +121,11 @@ internal interface ReservationDao {
     @Query("SELECT * FROM reservation ORDER BY startMillis IS NULL, startMillis, id")
     fun all(): Flow<List<ReservationWithCodes>>
 
+    @Query(
+        "SELECT COUNT(*) FROM reservation WHERE title = :title AND startMillis IS :startMillis AND venue = :venue",
+    )
+    suspend fun countSame(title: String, startMillis: Long?, venue: String): Int
+
     @Query("UPDATE reservation SET keepForever = :keep WHERE id = :id")
     suspend fun setKeepForever(id: Long, keep: Boolean)
 

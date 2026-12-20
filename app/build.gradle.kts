@@ -103,6 +103,8 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.sqlcipher)
+    // Argon2id for the backup passphrase (PRD: BackupCrypto); Android has no built-in Argon2.
+    implementation(libs.bouncycastle.prov)
 
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)

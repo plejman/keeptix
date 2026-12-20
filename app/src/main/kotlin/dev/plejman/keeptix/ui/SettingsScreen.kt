@@ -18,6 +18,8 @@ package dev.plejman.keeptix.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.plejman.keeptix.remind.ReminderSettings
 import dev.plejman.keeptix.retention.RetentionSettings
+import dev.plejman.keeptix.vault.Vault
 
 /** Reminder lead time (PRD story 21); later also retention and backup. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +45,7 @@ import dev.plejman.keeptix.retention.RetentionSettings
 fun SettingsScreen(
     settings: ReminderSettings,
     retention: RetentionSettings,
+    vault: Vault,
     onChanged: () -> Unit,
     onRetentionChanged: () -> Unit,
     onClose: () -> Unit,
@@ -54,7 +58,7 @@ fun SettingsScreen(
             TopAppBar(title = { Text("Settings") }, navigationIcon = { TextButton(onClick = onClose) { Text("Back") } })
         },
     ) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Reminder before an event", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReminderSettings.LEAD_CHOICES.forEach { minutes ->
@@ -106,6 +110,7 @@ fun SettingsScreen(
                     "\"Keep forever\" on a reservation skips this.",
                 style = MaterialTheme.typography.bodySmall,
             )
+            BackupSection(vault)
         }
     }
 }

@@ -96,7 +96,7 @@ class MainActivity : FragmentActivity() {
                         )
                         NEW_ENTRY -> EntryScreen(vault, onDone = { screen = null })
                         SETTINGS -> SettingsScreen(
-                            reminderSettings, retentionSettings,
+                            reminderSettings, retentionSettings, vault,
                             onChanged = app::recheckReminders, onRetentionChanged = app::runRetention, onClose = { screen = null },
                         )
                         ARCHIVE -> ArchiveScreen(

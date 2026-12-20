@@ -19,6 +19,7 @@ package dev.plejman.keeptix.vault
 import android.content.Context
 import androidx.room.InvalidationTracker
 import androidx.room.Room
+import androidx.room.withTransaction
 import dev.plejman.keeptix.code.CodeFormat
 import java.io.Closeable
 import java.time.Instant
@@ -65,6 +66,23 @@ class Vault private constructor(private val db: VaultDatabase) : Closeable {
         dao.upcoming(now.toEpochMilli(), NO_END_GRACE.toMillis()).map { rows -> rows.map { it.toModel() } }
 
     suspend fun delete(id: Long) = dao.delete(id)
+
+    /**
+     * Adds restored reservations (from a backup), keeping their retention state. One whose code
+     * is already stored, or a code-less one with the same title, start and venue, is skipped,
+     * so importing twice adds nothing. Returns how many were added.
+     */
+    suspend fun restore(reservations: List<Reservation>): Int = db.withTransaction {
+        reservations.count { r ->
+            val held = if (r.codes.isNotEmpty()) findDuplicate(r.codes) != null else dao.countSame(r.title, r.start?.toEpochMilli(), r.venue) > 0
+            if (!held) {
+                val entity = NewReservation(r.title, r.start, r.end, r.venue, r.bookingNumber, r.codes, r.source, r.keepForever, r.expires)
+                    .toEntity().copy(wipedMillis = r.wipedAt?.toEpochMilli())
+                dao.insert(entity, r.codes.mapIndexed { i, c -> c.toEntity(position = i) })
+            }
+            !held
+        }
+    }
 
     /** Every reservation, upcoming and archived, soonest first, undated last. */
     fun all(): Flow<List<Reservation>> = dao.all().map { rows -> rows.map { it.toModel() } }
