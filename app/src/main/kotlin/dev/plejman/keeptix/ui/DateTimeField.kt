@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -48,7 +47,7 @@ internal fun pickedInstant(dateUtcMillis: Long, hour: Int, minute: Int, zone: Zo
 
 /** The UTC midnight the date picker needs to show [instant]'s local day. */
 internal fun pickerDateMillis(instant: Instant, zone: ZoneId): Long =
-    LocalDate.ofInstant(instant, zone).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    instant.atZone(zone).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
 /** Tap → calendar → clock. [value] null = not set; [onClear] null hides the Clear button. */
 @OptIn(ExperimentalMaterial3Api::class)
